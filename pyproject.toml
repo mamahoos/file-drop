@@ -1,0 +1,22 @@
+[project]
+name = "fast-upload-service"
+version = "0.1.0"
+description = "High-performance file upload/download service with Admin Panel"
+authors = [
+    {name = "mamahoos",email = "m.h.kkouhkan@gmail.com"}
+]
+license = {text = "MIT"}
+readme = "README.md"
+requires-python = "3.13"
+dependencies = [
+]
+
+# Runflare Mirror for National Network
+[[tool.poetry.source]]
+name = "runflare"
+url = "https://pypi.runflare.ir/simple/"
+priority = "supplemental"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
