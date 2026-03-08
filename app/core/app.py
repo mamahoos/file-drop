@@ -54,9 +54,12 @@ logger = logging.getLogger(__name__)
 
 def create_app(*, lifespan=None) -> FastAPI:
     """Create and configure FastAPI application."""
+    from app.config.base import is_testing
+
+    storage_uri = "memory://" if is_testing() else RedisConfig.url
     limiter = Limiter(
         key_func=get_client_ip,
-        storage_uri=RedisConfig.url,
+        storage_uri=storage_uri,
         default_limits=["100/minute"],
     )
 

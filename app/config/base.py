@@ -13,4 +13,11 @@ class BaseConfig(BaseSettings):
     )
 
 
-__all__ = ("BaseConfig",)
+def is_testing() -> bool:
+    """Check if running in test mode."""
+    import os
+
+    return os.getenv("TESTING", "").lower() in ("1", "true", "yes")
+
+
+__all__ = ("BaseConfig", "is_testing")

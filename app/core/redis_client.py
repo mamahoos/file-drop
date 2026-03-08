@@ -2,6 +2,7 @@
 #  REDIS CLIENT
 # ==========================================
 
+import os
 from collections.abc import AsyncGenerator
 
 import redis.asyncio as redis
@@ -9,17 +10,26 @@ import redis.asyncio as redis
 from app.config import RedisConfig
 
 _redis_client: redis.Redis | None = None
+_USE_TEST_REDIS = os.getenv("TESTING", "").lower() in ("1", "true", "yes")
 
 
 async def get_redis() -> redis.Redis:
     """Get Redis client (singleton)."""
     global _redis_client
     if _redis_client is None:
-        _redis_client = redis.from_url(
-            RedisConfig.url,
-            encoding="utf-8",
-            decode_responses=True,
-        )
+        if _USE_TEST_REDIS:
+            from fakeredis import FakeAsyncRedis
+
+            _redis_client = FakeAsyncRedis(
+                encoding="utf-8",
+                decode_responses=True,
+            )
+        else:
+            _redis_client = redis.from_url(
+                RedisConfig.url,
+                encoding="utf-8",
+                decode_responses=True,
+            )
     return _redis_client
 
 
