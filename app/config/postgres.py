@@ -1,19 +1,34 @@
-from .base import BaseConfig, Field
+# ==========================================
+#  POSTGRES CONFIGURATION
+# ==========================================
+
+from urllib.parse import quote_plus
+
+from pydantic import Field
+
+from app.config.base import BaseConfig
 
 
-class PostgresConfig(BaseConfig):
-    host    : str = Field(..., alias="POSTGRES_HOST")
-    port    : int = Field(..., alias="POSTGRES_PORT")
-    user    : str = Field(..., alias="POSTGRES_USER")
-    password: str = Field(..., alias="POSTGRES_PASSWORD")
-    database: str = Field(..., alias="POSTGRES_DB")
+class PostgresConfigClass(BaseConfig):
+    host: str = Field(default="localhost", alias="POSTGRES_HOST")
+    port: int = Field(default=5432, alias="POSTGRES_PORT")
+    user: str = Field(default="postgres", alias="POSTGRES_USER")
+    password: str = Field(default="postgres", alias="POSTGRES_PASSWORD")
+    database: str = Field(default="fast_upload", alias="POSTGRES_DB")
 
     @property
-    def async_dsn(self) -> str:
-        return f"postgresql+asyncpg://{self.user}:{self.password}@{self.host}:{self.port}/{self.database}"
+    def dsn(self) -> str:
+        user_escaped = quote_plus(self.user)
+        password_escaped = quote_plus(self.password)
+        return f"postgresql+asyncpg://{user_escaped}:{password_escaped}@{self.host}:{self.port}/{self.database}"
 
     @property
     def sync_dsn(self) -> str:
-        return f"postgresql://{self.user}:{self.password}@{self.host}:{self.port}/{self.database}"
+        """Synchronous DSN for Alembic (psycopg driver)."""
+        user_escaped = quote_plus(self.user)
+        password_escaped = quote_plus(self.password)
+        return f"postgresql+psycopg://{user_escaped}:{password_escaped}@{self.host}:{self.port}/{self.database}"
 
-Postgres = PostgresConfig() # pyright: ignore[reportCallIssue]
+
+PostgresConfig = PostgresConfigClass()  # type: ignore[call-arg]
+__all__ = ("PostgresConfig", "PostgresConfigClass")

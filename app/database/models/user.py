@@ -1,0 +1,44 @@
+# ==========================================
+#  USER MODEL
+# ==========================================
+
+from enum import Enum
+
+from sqlalchemy import Enum as SQLEnum, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database.models.base import Base, TimestampMixin
+
+
+class UserRole(str, Enum):
+    """User role enumeration."""
+
+    DEVELOPER = "developer"
+    SUPERUSER = "superuser"
+    USER = "user"
+
+
+class User(Base, TimestampMixin):
+    """User model for authentication and authorization."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    email: Mapped[str | None] = mapped_column(String(256), nullable=True, index=True)
+    hashed_password: Mapped[str] = mapped_column(String(256))
+    role: Mapped[UserRole] = mapped_column(
+        SQLEnum(UserRole),
+        default=UserRole.USER,
+    )
+    is_active: Mapped[bool] = mapped_column(default=True)
+    upload_quota_bytes: Mapped[int | None] = mapped_column(nullable=True)
+    upload_quota_count: Mapped[int | None] = mapped_column(nullable=True)
+    uploaded_bytes: Mapped[int] = mapped_column(default=0)
+    upload_count: Mapped[int] = mapped_column(default=0)
+
+    files: Mapped[list["File"]] = relationship(
+        "File",
+        back_populates="uploader",
+        cascade="all, delete-orphan",
+    )

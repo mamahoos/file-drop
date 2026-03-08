@@ -1,0 +1,99 @@
+# ==========================================
+#  FASTAPI APPLICATION FACTORY
+# ==========================================
+
+import logging
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+
+from app.config import RedisConfig
+from app.core.middleware import IPBlockingMiddleware
+from app.core.redis_client import get_redis
+
+
+def get_client_ip(request: Request) -> str:
+    """Extract client IP for rate limiting (supports X-Forwarded-For)."""
+    forwarded = request.headers.get("X-Forwarded-For")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+# ==========================================
+#  LOGGING SETUP
+# ==========================================
+
+LOG_DIR = Path("logs")
+LOG_DIR.mkdir(exist_ok=True)
+
+file_handler = RotatingFileHandler(
+    LOG_DIR / "app.log",
+    maxBytes=10 * 1024 * 1024,  # 10 MB
+    backupCount=5,
+    encoding="utf-8",
+)
+file_handler.setLevel(logging.INFO)
+file_handler.setFormatter(
+    logging.Formatter(
+        "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    )
+)
+
+logging.basicConfig(
+    level=logging.INFO,
+    handlers=[file_handler],
+)
+logger = logging.getLogger(__name__)
+
+
+def create_app(*, lifespan=None) -> FastAPI:
+    """Create and configure FastAPI application."""
+    limiter = Limiter(
+        key_func=get_client_ip,
+        storage_uri=RedisConfig.url,
+        default_limits=["100/minute"],
+    )
+
+    app = FastAPI(
+        title="Fast Upload Service",
+        description="Production-ready file upload/download service with Admin Panel",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+
+    app.state.limiter = limiter
+
+    async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded):
+        """On 429, add IP to block list for abuse prevention."""
+        client_ip = get_client_ip(request)
+        try:
+            redis_client = await get_redis()
+            await redis_client.setex(
+                f"blocked_ip:{client_ip}",
+                3600,  # Block for 1 hour
+                "1",
+            )
+        except Exception as e:
+            logger.warning("Failed to block IP %s: %s", client_ip, e)
+        return await _rate_limit_exceeded_handler(request, exc)
+
+    app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
+    app.add_middleware(SlowAPIMiddleware)
+    app.add_middleware(IPBlockingMiddleware)
+
+    # Mount static and templates
+    static_path = Path(__file__).parent.parent / "static"
+    if static_path.exists():
+        app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
+
+    templates_path = Path(__file__).parent.parent / "templates"
+    if templates_path.exists():
+        app.state.templates = Jinja2Templates(directory=str(templates_path))
+
+    return app

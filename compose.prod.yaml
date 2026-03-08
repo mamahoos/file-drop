@@ -1,0 +1,32 @@
+# ==========================================
+#  DOCKER COMPOSE - PRODUCTION OVERRIDES
+# ==========================================
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env.prod
+    environment:
+      - ENVIRONMENT=production
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  db:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  redis:
+    restart: always
+    command: redis-server --appendonly yes
+
+  nginx:
+    restart: always
