@@ -179,12 +179,23 @@ def test_download_range_and_json_password(
     again = client.post(f"/files/{token}", json={"password": "s3cret12"})
     assert again.status_code == 404
 
-    bad = client.post(
-        f"/files/{token}",
-        json={"password": "s3cret12"},
-        headers={"Range": "bytes=99-120"},
+
+def test_unsatisfiable_range_is_416(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    payload = b"0123456789abcdef"
+    up = client.post(
+        "/api/files",
+        headers=auth_headers,
+        files={"file": ("range.bin", io.BytesIO(payload), "application/octet-stream")},
     )
-    assert bad.status_code in (404, 416)
+    assert up.status_code == 200, up.text
+    token = up.json()["download_link"]["token"]
+
+    bad = client.get(f"/files/{token}", headers={"Range": "bytes=99-120"})
+    assert bad.status_code == 416
+    assert bad.headers.get("content-range") == "bytes */16"
+    assert bad.headers.get("accept-ranges") == "bytes"
 
 
 def test_download_invalid_token(client: TestClient) -> None:
