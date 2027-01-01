@@ -1,6 +1,7 @@
 from pydantic import Field
 
 from app.config.base import BaseConfig
+from app.config.security import is_placeholder_secret
 
 
 class StorageConfigClass(BaseConfig):
@@ -19,4 +20,33 @@ class StorageConfigClass(BaseConfig):
 
 
 StorageConfig = StorageConfigClass()  # type: ignore[call-arg]
-__all__ = ("StorageConfig", "StorageConfigClass")
+
+EXAMPLE_S3_KEYS = frozenset(
+    {
+        "gk1234567890abcdef12",
+        "replace-with-secret-access-key-min-32-chars",
+    }
+)
+
+
+def require_s3_credentials(
+    backend: str,
+    access_key: str,
+    secret_key: str,
+    *,
+    testing: bool,
+) -> None:
+    if testing or backend.lower() != "s3":
+        return
+    access = (access_key or "").strip()
+    secret = (secret_key or "").strip()
+    if is_placeholder_secret(access, min_length=8) or access.lower() in EXAMPLE_S3_KEYS:
+        raise RuntimeError("S3_ACCESS_KEY is missing or still a placeholder")
+    if (
+        is_placeholder_secret(secret, min_length=16)
+        or secret.lower() in EXAMPLE_S3_KEYS
+    ):
+        raise RuntimeError("S3_SECRET_KEY is missing or still a placeholder")
+
+
+__all__ = ("StorageConfig", "StorageConfigClass", "require_s3_credentials")
