@@ -1521,14 +1521,14 @@ reference = "runflare"
 
 [[package]]
 name = "python-multipart"
-version = "0.0.22"
+version = "0.0.37"
 description = "A streaming multipart parser for Python"
 optional = false
-python-versions = ">=3.10"
+python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "python_multipart-0.0.22-py3-none-any.whl", hash = "sha256:2b2cd894c83d21bf49d702499531c7bafd057d730c201782048f7945d82de155"},
-    {file = "python_multipart-0.0.22.tar.gz", hash = "sha256:7340bef99a7e0032613f56dc36027b959fd3b30a787ed62d310e951f7c3a3a58"},
+    {file = "python_multipart-0.0.37-py3-none-any.whl", hash = "sha256:d5b93904aa435d764f9fe8136daf870671aeaba51655be8c1112131bfe8369cd"},
+    {file = "python_multipart-0.0.37.tar.gz", hash = "sha256:fb853e2f2e160cd6139a296c638bb656ab78c5fd37ae07b73e50801b7d936808"},
 ]
 
 [package.source]
@@ -2087,4 +2087,4 @@ reference = "runflare"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.15"
-content-hash = "4e6db140b191d85776cd0fecb712d867aacc21a4c06130af722776a9fa3bc712"
+content-hash = "1324da0929198d5f3c9b8f206ab2b7e5fd195e7feccdb9c9bc3220f523d91375"
