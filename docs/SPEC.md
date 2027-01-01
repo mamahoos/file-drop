@@ -13,7 +13,7 @@ This document is the contract for backend, UI, and compose. Do not skip UI for a
 | Signup | Admin-created invites only (no open register) |
 | Uploader controls | Byte + count quota, MIME allowlist, own-files isolation, link TTL / password / max downloads |
 | UI language | English |
-| Theme | Ghostty Green from `mamahoos/dot-files` |
+| Theme | Ghostty Green in the legacy FastAPI SPA; hatch React fork in `spec/capability-map.md` |
 | Motion | Restrained Ghostty-like (tab gold, hover neon, short view ripple). No crawl, no endless shimmer |
 | RAM budget (this stack) | ~512MB for app + Redis + Garage (Postgres/Traefik are other stacks) |
 | Garage layout | Single node, 1G assigned capacity |

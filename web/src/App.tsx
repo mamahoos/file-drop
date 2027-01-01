@@ -1,5 +1,5 @@
 import { BrowserRouter, Outlet, Route, Routes } from "react-router";
-import { Button } from "@/components/ui/button";
+import { DropPage } from "@/pages/DropPage";
 
 export function App() {
   return (
@@ -9,7 +9,7 @@ export function App() {
       </a>
       <Routes>
         <Route element={<Shell />}>
-          <Route path="*" element={<HatchHome />} />
+          <Route path="*" element={<DropPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
@@ -21,16 +21,5 @@ function Shell() {
     <main id="main">
       <Outlet />
     </main>
-  );
-}
-
-function HatchHome() {
-  return (
-    <div className="grid justify-items-center gap-6">
-      <p className="hatch-line">File Drop hatch is on this origin.</p>
-      <Button type="button" size="lg" className="min-h-11 px-4">
-        Open hatch
-      </Button>
-    </div>
   );
 }
