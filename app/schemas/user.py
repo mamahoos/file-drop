@@ -28,6 +28,7 @@ class UserUpdate(BaseModel):
     upload_quota_bytes: int | None = None
     upload_quota_count: int | None = None
     allowed_mime_types: str | None = None
+    reset_usage: bool | None = None
 
 
 class UserResponse(BaseModel):

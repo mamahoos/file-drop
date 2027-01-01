@@ -8,6 +8,9 @@ const state = {
   view: "drop",
   inviteToken: null,
   notice: "",
+  inviteFilter: "open",
+  peopleQuery: "",
+  flash: "",
 };
 
 function token() {
@@ -201,49 +204,163 @@ function libraryView() {
   `;
 }
 
+function parseChips(raw) {
+  return String(raw || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function chipField(name, value, placeholder) {
+  const chips = parseChips(value);
+  return `
+    <div class="chip-field">
+      <div class="chips" data-chip-host="${name}">
+        ${chips.map((c) => chipMarkup(c)).join("")}
+      </div>
+      <input class="chip-input" data-chip-for="${name}" placeholder="${placeholder}" aria-label="Add MIME type">
+      <input type="hidden" name="${name}" value="${escapeHtml(chips.join(","))}">
+    </div>`;
+}
+
+function chipMarkup(c) {
+  return `<span class="chip chip-edit">${escapeHtml(c)}<button type="button" data-chip-remove="${escapeHtml(c)}" aria-label="Remove ${escapeHtml(c)}">×</button></span>`;
+}
+
+function bytesToMb(n) {
+  if (n == null) return "";
+  return String(Math.round(n / 1048576));
+}
+
+function mbToBytes(mb) {
+  if (mb === "" || mb == null) return null;
+  const n = Number(mb);
+  if (!Number.isFinite(n)) return null;
+  return Math.round(n * 1048576);
+}
+
+function relativeTime(iso) {
+  if (!iso) return "never";
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "—";
+  const diff = t - Date.now();
+  const abs = Math.abs(diff);
+  const mins = Math.round(abs / 60000);
+  if (mins < 90) return diff < 0 ? `${mins}m ago` : `in ${mins}m`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return diff < 0 ? `${hours}h ago` : `in ${hours}h`;
+  const days = Math.round(hours / 24);
+  return diff < 0 ? `${days}d ago` : `in ${days}d`;
+}
+
+function quotaPct(u) {
+  if (u.upload_quota_bytes == null) return 6;
+  if (u.upload_quota_bytes === 0) return 100;
+  return Math.min(100, (100 * u.uploaded_bytes) / u.upload_quota_bytes);
+}
+
 function peopleView() {
-  const rows = state.users
-    .map(
-      (u) => `
-      <tr>
-        <td>${escapeHtml(u.username)}<br><span class="hint">${u.role} · ${u.is_active ? "active" : "disabled"}</span></td>
-        <td>${fmtBytes(u.uploaded_bytes)} / ${fmtBytes(u.upload_quota_bytes)}</td>
-        <td>
+  const q = state.peopleQuery.trim().toLowerCase();
+  const list = state.users.filter(
+    (u) => !q || u.username.toLowerCase().includes(q) || u.role.includes(q)
+  );
+  const cards = list
+    .map((u) => {
+      const locked = u.role === "developer" && state.me.role !== "developer";
+      const pct = quotaPct(u);
+      const qclass = quotaClass(u);
+      if (locked) {
+        return `
+          <article class="person locked">
+            <div class="person-head">
+              <div>
+                <p class="kicker">protected</p>
+                <h2>${escapeHtml(u.username)}</h2>
+              </div>
+              <span class="pill developer">developer</span>
+            </div>
+            <p class="lede">Superusers cannot edit god-mode accounts. Quotas do not apply.</p>
+          </article>`;
+      }
+      return `
+        <article class="person">
           <form class="stack user-edit" data-id="${u.id}">
-            <input name="upload_quota_bytes" type="number" placeholder="bytes quota" value="${u.upload_quota_bytes ?? ""}">
-            <input name="upload_quota_count" type="number" placeholder="file count" value="${u.upload_quota_count ?? ""}">
-            <input name="allowed_mime_types" placeholder="image/*,application/pdf" value="${escapeHtml(u.allowed_mime_types || "")}">
-            <button type="submit">Save access</button>
+            <div class="person-head">
+              <div>
+                <p class="kicker">${escapeHtml(u.role)}</p>
+                <h2>${escapeHtml(u.username)}</h2>
+              </div>
+              <label class="toggle">
+                <input type="checkbox" name="is_active" ${u.is_active ? "checked" : ""}>
+                ${u.is_active ? "active" : "disabled"}
+              </label>
+            </div>
+            <p>${fmtBytes(u.uploaded_bytes)} of ${fmtBytes(u.upload_quota_bytes)} · ${u.upload_count}${u.upload_quota_count != null ? " / " + u.upload_quota_count : ""} files</p>
+            <div class="meter ${qclass}"><span style="width:${pct}%"></span></div>
+            <label><span>Quota (MB, empty = unlimited)</span>
+              <div class="quota-row">
+                <input name="quota_mb" type="number" min="0" step="1" value="${bytesToMb(u.upload_quota_bytes)}" placeholder="unlimited">
+                <button type="button" data-preset-mb="100">100</button>
+                <button type="button" data-preset-mb="1024">1 GB</button>
+                <button type="button" data-preset-mb="">∞</button>
+              </div>
+            </label>
+            <label><span>File count cap</span>
+              <input name="upload_quota_count" type="number" min="1" value="${u.upload_quota_count ?? ""}" placeholder="unlimited">
+            </label>
+            <label><span>MIME allowlist (Enter to add)</span>
+              ${chipField("allowed_mime_types", u.allowed_mime_types || "", "image/*")}
+            </label>
+            <div class="row-actions">
+              <button class="gold" type="submit">Save access</button>
+              <button type="button" data-reset="${u.id}">Reset usage</button>
+            </div>
           </form>
-        </td>
-      </tr>`
-    )
+        </article>`;
+    })
     .join("");
   return `
-    <section class="card">
+    <section>
       <p class="kicker">access</p>
       <h1>People</h1>
-      <p class="lede">Quotas and MIME chips are the control plane. Saving here is immediate.</p>
-      <table>
-        <thead><tr><th>User</th><th>Usage</th><th>Limits</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
+      <p class="lede">Each uploader gets a byte cap, a file cap, and MIME chips. Empty MIME inherits the global list. Saving is immediate.</p>
+      <p class="filter-row">
+        <input id="people-q" type="search" placeholder="Filter by name or role" value="${escapeHtml(state.peopleQuery)}">
+      </p>
+      <p class="flash">${escapeHtml(state.flash)}</p>
+      <div class="person-grid">${cards || `<div class="empty">No people match.</div>`}</div>
     </section>
   `;
 }
 
 function invitesView() {
-  const rows = state.invites
+  const filtered = state.invites.filter((i) => {
+    if (state.inviteFilter === "all") return true;
+    return i.status === state.inviteFilter;
+  });
+  const cards = filtered
     .map((i) => {
-      const status = i.is_revoked ? "revoked" : i.used_at ? "used" : "open";
-      return `<tr>
-        <td><code>${i.invite_path}</code><br><span class="hint">${i.role} · ${status}</span></td>
-        <td>${fmtBytes(i.upload_quota_bytes)} · ${i.upload_quota_count ?? "∞"}</td>
-        <td class="row-actions">
-          <button data-copy="${i.invite_path}">Copy</button>
-          ${status === "open" ? `<button class="danger" data-revoke="${i.id}">Revoke</button>` : ""}
-        </td>
-      </tr>`;
+      const chips = parseChips(i.allowed_mime_types)
+        .map((c) => `<span class="chip">${escapeHtml(c)}</span>`)
+        .join("");
+      return `
+        <article class="invite-card">
+          <div class="invite-head">
+            <div>
+              <p class="kicker">${escapeHtml(i.role)}</p>
+              <h2>${i.status === "open" ? "Live invite" : i.status}</h2>
+            </div>
+            <span class="pill ${i.status}">${i.status}</span>
+          </div>
+          <div class="path-row">
+            <code>${escapeHtml(i.invite_path)}</code>
+            <button type="button" data-copy="${escapeHtml(i.invite_path)}">Copy</button>
+          </div>
+          <p class="hint">${fmtBytes(i.upload_quota_bytes)} · ${i.upload_quota_count ?? "∞"} files · expires ${relativeTime(i.expires_at)}</p>
+          <div class="chips">${chips || '<span class="chip">inherit global types</span>'}</div>
+          ${i.used_by_username ? `<p class="hint">Used by ${escapeHtml(i.used_by_username)} ${relativeTime(i.used_at)}</p>` : ""}
+          ${i.status === "open" ? `<button class="danger" type="button" data-revoke="${i.id}">Revoke</button>` : ""}
+        </article>`;
     })
     .join("");
   return `
@@ -251,27 +368,53 @@ function invitesView() {
       <section class="card">
         <p class="kicker">mint</p>
         <h1>New invite</h1>
+        <p class="lede">The recipient sees role, quota, and MIME chips before they pick a username.</p>
         <form id="mint" class="stack">
           <label><span>Role</span>
             <select name="role">
-              <option value="user">user</option>
-              <option value="superuser">superuser</option>
+              <option value="user">user — upload own files</option>
+              <option value="superuser">superuser — manage people</option>
             </select>
           </label>
-          <label><span>Quota bytes</span><input name="upload_quota_bytes" type="number" placeholder="e.g. 104857600"></label>
-          <label><span>Quota files</span><input name="upload_quota_count" type="number" placeholder="e.g. 20"></label>
-          <label><span>MIME allowlist</span><input name="allowed_mime_types" placeholder="image/*,application/pdf"></label>
-          <label><span>Expires (hours)</span><input name="expires_hours" type="number" value="72" min="1"></label>
+          <label><span>Quota (MB)</span>
+            <div class="quota-row">
+              <input name="quota_mb" type="number" min="0" step="1" placeholder="unlimited">
+              <button type="button" data-preset-mb="100">100</button>
+              <button type="button" data-preset-mb="500">500</button>
+              <button type="button" data-preset-mb="1024">1 GB</button>
+              <button type="button" data-preset-mb="">∞</button>
+            </div>
+          </label>
+          <label><span>File count cap</span>
+            <input name="upload_quota_count" type="number" min="1" placeholder="unlimited">
+          </label>
+          <label><span>MIME allowlist</span>
+            ${chipField("allowed_mime_types", "image/*,application/pdf,text/plain", "type + Enter")}
+          </label>
+          <label><span>Expires</span>
+            <div class="quota-row">
+              <input name="expires_hours" type="number" min="1" value="72">
+              <button type="button" data-preset-hours="24">1d</button>
+              <button type="button" data-preset-hours="72" class="on">3d</button>
+              <button type="button" data-preset-hours="168">7d</button>
+            </div>
+          </label>
           <button class="gold" type="submit">Mint invite</button>
+          <p class="flash">${escapeHtml(state.flash)}</p>
         </form>
       </section>
-      <section class="card">
+      <section>
         <p class="kicker">issued</p>
         <h1>Invites</h1>
-        <table>
-          <thead><tr><th>Link</th><th>Caps</th><th></th></tr></thead>
-          <tbody>${rows || "<tr><td>None yet.</td></tr>"}</tbody>
-        </table>
+        <p class="filter-row">
+          ${["open", "used", "revoked", "expired", "all"]
+            .map(
+              (f) =>
+                `<button type="button" data-invite-filter="${f}" class="${state.inviteFilter === f ? "on" : ""}">${f}</button>`
+            )
+            .join("")}
+        </p>
+        <div class="invite-grid">${cards || `<div class="empty">Nothing in this filter. Mint one on the left.</div>`}</div>
       </section>
     </div>
   `;
@@ -367,10 +510,12 @@ document.addEventListener("submit", async (e) => {
         role: raw.role,
         allowed_mime_types: raw.allowed_mime_types || null,
         expires_hours: raw.expires_hours ? Number(raw.expires_hours) : 72,
-        upload_quota_bytes: raw.upload_quota_bytes ? Number(raw.upload_quota_bytes) : null,
+        upload_quota_bytes: mbToBytes(raw.quota_mb),
         upload_quota_count: raw.upload_quota_count ? Number(raw.upload_quota_count) : null,
       };
       await api("/api/admin/invites", { method: "POST", json });
+      state.flash = "Invite minted. Copy the path on the right.";
+      state.inviteFilter = "open";
       await render();
     }
     if (form.classList.contains("user-edit")) {
@@ -378,11 +523,13 @@ document.addEventListener("submit", async (e) => {
       await api(`/api/admin/users/${form.dataset.id}`, {
         method: "PATCH",
         json: {
-          upload_quota_bytes: raw.upload_quota_bytes ? Number(raw.upload_quota_bytes) : null,
+          is_active: form.querySelector('[name="is_active"]')?.checked ?? true,
+          upload_quota_bytes: mbToBytes(raw.quota_mb),
           upload_quota_count: raw.upload_quota_count ? Number(raw.upload_quota_count) : null,
           allowed_mime_types: raw.allowed_mime_types || null,
         },
       });
+      state.flash = "Access saved.";
       await render();
     }
   } catch (err) {
@@ -414,7 +561,46 @@ document.addEventListener("click", async (e) => {
   if (t.dataset.copy) {
     const url = `${location.origin}${t.dataset.copy}`;
     await navigator.clipboard.writeText(url);
+    const prev = t.textContent;
     t.textContent = "Copied";
+    setTimeout(() => {
+      t.textContent = prev;
+    }, 1400);
+  }
+  if (t.dataset.chipRemove) {
+    e.preventDefault();
+    const host = t.closest(".chip-field")?.querySelector("[data-chip-host]");
+    t.closest(".chip-edit")?.remove();
+    if (host) {
+      const hidden = host.parentElement.querySelector(`input[name="${host.dataset.chipHost}"]`);
+      const chips = [...host.querySelectorAll("[data-chip-remove]")].map((b) => b.dataset.chipRemove);
+      if (hidden) hidden.value = chips.join(",");
+    }
+  }
+  if (t.dataset.presetMb !== undefined) {
+    e.preventDefault();
+    const input = t.closest("form")?.querySelector('[name="quota_mb"]');
+    if (input) input.value = t.dataset.presetMb;
+  }
+  if (t.dataset.presetHours) {
+    e.preventDefault();
+    const input = t.closest("form")?.querySelector('[name="expires_hours"]');
+    if (input) input.value = t.dataset.presetHours;
+    t.closest(".quota-row")
+      ?.querySelectorAll("[data-preset-hours]")
+      .forEach((b) => b.classList.toggle("on", b === t));
+  }
+  if (t.dataset.inviteFilter) {
+    state.inviteFilter = t.dataset.inviteFilter;
+    await render();
+  }
+  if (t.dataset.reset) {
+    await api(`/api/admin/users/${t.dataset.reset}`, {
+      method: "PATCH",
+      json: { reset_usage: true },
+    });
+    state.flash = "Usage reset to zero.";
+    await render();
   }
   if (t.dataset.revoke) {
     await api(`/api/admin/invites/${t.dataset.revoke}/revoke`, { method: "POST" });
@@ -516,6 +702,38 @@ document.addEventListener("drop", async (e) => {
   dt.items.add(file);
   input.files = dt.files;
   input.dispatchEvent(new Event("change", { bubbles: true }));
+});
+
+document.addEventListener("keydown", (e) => {
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement) || !el.dataset.chipFor) return;
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const value = el.value.trim().toLowerCase();
+  if (!value) return;
+  const field = el.closest(".chip-field");
+  const host = field?.querySelector("[data-chip-host]");
+  const hidden = field?.querySelector(`input[name="${el.dataset.chipFor}"]`);
+  if (!host || !hidden) return;
+  const existing = hidden.value ? hidden.value.split(",") : [];
+  if (!existing.includes(value)) {
+    host.insertAdjacentHTML("beforeend", chipMarkup(value));
+    existing.push(value);
+    hidden.value = existing.filter(Boolean).join(",");
+  }
+  el.value = "";
+});
+
+document.addEventListener("input", (e) => {
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement) || el.id !== "people-q") return;
+  state.peopleQuery = el.value;
+  const grid = document.querySelector(".person-grid");
+  if (!grid) return;
+  const wrap = document.createElement("div");
+  wrap.innerHTML = peopleView();
+  const next = wrap.querySelector(".person-grid");
+  if (next) grid.replaceWith(next);
 });
 
 window.addEventListener("popstate", () => render());

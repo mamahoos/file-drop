@@ -41,12 +41,21 @@ async def update_user(
     user = await repo.get_by_id(user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    if user.role == UserRole.DEVELOPER and current_user.role != UserRole.DEVELOPER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot modify a developer",
+        )
     if data.role == UserRole.DEVELOPER and current_user.role != UserRole.DEVELOPER:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot grant developer")
     payload = data.model_dump(exclude_unset=True)
     password = payload.pop("password", None)
+    reset_usage = payload.pop("reset_usage", False)
     for key, value in payload.items():
         setattr(user, key, value)
+    if reset_usage:
+        user.uploaded_bytes = 0
+        user.upload_count = 0
     if password:
         user.hashed_password = get_password_hash(password)
     await db.flush()

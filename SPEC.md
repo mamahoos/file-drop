@@ -16,6 +16,7 @@ This document is the contract for backend, UI, and compose. Do not skip UI for a
 | Theme | Ghostty Green from `mamahoos/dot-files` |
 | Motion | Restrained Ghostty-like (tab gold, hover neon, short view ripple). No crawl, no endless shimmer |
 | RAM budget (this stack) | ~512MB for app + Redis + Garage (Postgres/Traefik are other stacks) |
+| Garage layout | Single node, 1G assigned capacity |
 | CDN | Cache static assets; Range on downloads; no cookies on public download path |
 
 ## Compose modules

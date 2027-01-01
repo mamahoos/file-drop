@@ -237,6 +237,116 @@ td { padding: 0.45rem 0.3rem; border-top: 1px solid rgba(69, 59, 29, 0.55); vert
   to { filter: none; }
 }
 
+.person-grid, .invite-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 820px) {
+  .person-grid, .invite-grid { grid-template-columns: 1fr 1fr; }
+  main.view { max-width: 1040px; }
+}
+
+.person, .invite-card {
+  background: var(--surface);
+  border: 1px solid rgba(78, 214, 109, 0.12);
+  border-radius: var(--radius);
+  padding: 0.85rem;
+  display: grid;
+  gap: 0.65rem;
+}
+.person.locked {
+  border-color: rgba(214, 184, 90, 0.28);
+}
+.person-head, .invite-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.person-head h2, .invite-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.pill {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 99px;
+  padding: 0.12rem 0.5rem;
+  border: 1px solid rgba(78, 214, 109, 0.22);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.pill.open { color: var(--neon); border-color: rgba(78, 214, 109, 0.45); }
+.pill.used { color: var(--gold-muted); border-color: var(--split); }
+.pill.revoked, .pill.expired { color: var(--red); border-color: rgba(214, 92, 92, 0.4); }
+.pill.developer { color: var(--gold); border-color: rgba(214, 184, 90, 0.45); }
+
+.chip-field {
+  display: grid;
+  gap: 0.35rem;
+}
+.chip-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.chip-edit button {
+  padding: 0 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--gold-muted);
+  min-width: 0;
+}
+.chip-input {
+  min-width: 8rem;
+}
+
+.quota-row, .filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+.quota-row button, .filter-row button { padding: 0.35rem 0.55rem; font-size: 0.75rem; }
+.quota-row button.on, .filter-row button.on {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.path-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.path-row code {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cursor);
+  font-size: 0.78rem;
+}
+
+.empty {
+  border: 1px dashed rgba(78, 214, 109, 0.2);
+  border-radius: var(--radius);
+  padding: 1.4rem 1rem;
+  color: var(--muted);
+  text-align: center;
+}
+.flash { color: var(--gold); font-size: 0.8rem; min-height: 1.1em; }
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ripple { animation: none; }
   .meter > span { transition: none; }

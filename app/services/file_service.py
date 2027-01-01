@@ -106,7 +106,8 @@ class FileService:
         if not await self.check_user_quota(user, size):
             raise ValueError("Upload quota exceeded")
 
-        mime_type = upload.content_type or mimetypes.guess_type(upload.filename or "")[0]
+        guessed = mimetypes.guess_type(upload.filename or "")[0]
+        mime_type = guessed or upload.content_type
         if user.role not in (UserRole.DEVELOPER, UserRole.SUPERUSER):
             allow = effective_allowlist(user.allowed_mime_types, await self.get_global_mime())
             if not mime_allowed(mime_type, allow):

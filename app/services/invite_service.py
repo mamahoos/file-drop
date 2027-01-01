@@ -18,7 +18,18 @@ class InviteService:
         self.repo = InviteRepository(db)
         self.users = UserRepository(db)
 
+    def status_of(self, invite: Invite) -> str:
+        if invite.is_revoked:
+            return "revoked"
+        if invite.used_at is not None:
+            return "used"
+        if not self._usable(invite):
+            return "expired"
+        return "open"
+
     def to_response(self, invite: Invite) -> InviteResponse:
+        rel = invite.__dict__.get("used_by")
+        used_name = rel.username if rel is not None else None
         return InviteResponse(
             id=invite.id,
             token=invite.token,
@@ -29,7 +40,9 @@ class InviteService:
             expires_at=invite.expires_at,
             used_at=invite.used_at,
             used_by_id=invite.used_by_id,
+            used_by_username=used_name,
             is_revoked=invite.is_revoked,
+            status=self.status_of(invite),
             invite_path=f"/invite/{invite.token}",
         )
 

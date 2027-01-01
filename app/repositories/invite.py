@@ -1,4 +1,5 @@
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from app.database.models.invite import Invite
 from app.repositories.base import BaseRepository
@@ -14,6 +15,9 @@ class InviteRepository(BaseRepository[Invite]):
 
     async def list_recent(self, limit: int = 100) -> list[Invite]:
         result = await self.session.execute(
-            select(Invite).order_by(Invite.created_at.desc()).limit(limit)
+            select(Invite)
+            .options(selectinload(Invite.used_by))
+            .order_by(Invite.created_at.desc())
+            .limit(limit)
         )
         return list(result.scalars().all())

@@ -29,7 +29,9 @@ class InviteResponse(BaseModel):
     expires_at: datetime | None
     used_at: datetime | None
     used_by_id: int | None
+    used_by_username: str | None = None
     is_revoked: bool
+    status: str
     invite_path: str
 
     model_config = {"from_attributes": True}
