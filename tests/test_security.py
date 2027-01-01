@@ -2,9 +2,14 @@
 #  TESTS: CORE SECURITY
 # ==========================================
 
+import base64
+import json
 from datetime import timedelta
 
+import pytest
+from pydantic import ValidationError
 
+from app.config.security import SecurityConfigClass
 from app.core.security import (
     create_access_token,
     decode_access_token,
@@ -39,6 +44,25 @@ def test_decode_invalid_token_returns_none() -> None:
     """Invalid token returns None."""
     assert decode_access_token("invalid") is None
     assert decode_access_token("") is None
+
+
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def test_decode_rejects_unsigned_alg_none() -> None:
+    header = _b64url(json.dumps({"alg": "none", "typ": "JWT"}).encode())
+    payload = _b64url(json.dumps({"sub": "1"}).encode())
+    assert decode_access_token(f"{header}.{payload}.") is None
+
+
+def test_jwt_algorithm_must_be_hs256() -> None:
+    with pytest.raises(ValidationError):
+        SecurityConfigClass(algorithm="none")
+    with pytest.raises(ValidationError):
+        SecurityConfigClass(JWT_ALGORITHM="none")
+    with pytest.raises(ValidationError):
+        SecurityConfigClass(algorithm="HS512")
 
 
 def test_token_with_custom_expiry() -> None:
