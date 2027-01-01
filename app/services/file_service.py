@@ -5,6 +5,7 @@ from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import AppConfig, StorageConfig
+from app.core.limits import LIST_CAP
 from app.core.security import get_password_hash, verify_password
 from app.database.models.file import DownloadLink, File
 from app.database.models.user import User, UserRole
@@ -98,8 +99,8 @@ class FileService:
 
     async def list_files(self, user: User, *, all_files: bool = False) -> list[File]:
         if all_files and user.role in (UserRole.DEVELOPER, UserRole.SUPERUSER):
-            return await self.file_repo.list_recent()
-        return await self.file_repo.get_by_uploader(user.id)
+            return await self.file_repo.list_recent(limit=LIST_CAP)
+        return await self.file_repo.get_by_uploader(user.id, limit=LIST_CAP)
 
     async def upload_file(
         self,

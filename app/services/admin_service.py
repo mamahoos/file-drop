@@ -11,7 +11,7 @@ from fastapi import Request
 
 from app.config import StorageConfig
 from app.core.client_ip import get_client_ip
-from app.core.limits import BLOCK_KEY_PREFIX, BLOCK_SECONDS, DEFAULT_RATE_LIMIT
+from app.core.limits import BLOCK_KEY_PREFIX, BLOCK_SECONDS, DEFAULT_RATE_LIMIT, LIST_CAP
 from app.core.redis_client import get_redis
 from app.services.mime import parse_allowlist
 from app.database.models.audit_log import AuditLog
@@ -356,7 +356,7 @@ class AdminService:
     )
 
     async def people_export_rows(self) -> list[dict]:
-        users = await self.user_repo.get_all(limit=500)
+        users = await self.user_repo.get_all(limit=LIST_CAP)
         rows = []
         for user in users:
             rows.append(

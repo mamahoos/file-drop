@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_developer, get_current_superuser, get_db
+from app.core.limits import LIST_CAP
 from app.core.security import get_password_hash
 from app.database.models.user import User, UserRole
 from app.repositories.user import UserRepository
@@ -131,7 +132,7 @@ async def list_users(
     current_user: User = Depends(get_current_superuser),
     db: AsyncSession = Depends(get_db),
 ) -> list[User]:
-    return await UserRepository(db).get_all()
+    return await UserRepository(db).get_all(limit=LIST_CAP)
 
 
 @router.patch("/users/{user_id}", response_model=UserResponse)
