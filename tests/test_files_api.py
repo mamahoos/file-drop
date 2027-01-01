@@ -53,6 +53,9 @@ def test_drop_script_has_progress_and_drop_errors(client: TestClient) -> None:
     assert "Uploads are currently disabled" in text
     assert "fail closed" in text
     assert "uploader_username" in text
+    assert "data-more" in text
+    assert "LIST_PAGE" in text
+    assert "x-total-count" in text
 
 
 def test_upload_requires_auth(client: TestClient) -> None:

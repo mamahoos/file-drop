@@ -1,5 +1,7 @@
 const tokenKey = "fus_token";
+const LIST_PAGE = 50;
 let memoryToken = null;
+let lastTotalCount = 0;
 
 const state = {
   me: null,
@@ -37,6 +39,8 @@ const state = {
   noticeOk: false,
   settings: null,
   settingsError: "",
+  filesTotal: 0,
+  usersTotal: 0,
 };
 
 function token() {
@@ -77,7 +81,14 @@ async function api(path, options = {}) {
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || res.statusText);
+  const headerTotal = res.headers.get("x-total-count");
+  if (headerTotal != null) lastTotalCount = Number(headerTotal);
   return data;
+}
+
+function moreButton(kind, loaded, total) {
+  if (!total || loaded >= total) return "";
+  return `<p class="filter-row"><button type="button" data-more="${kind}">Load more (${loaded} of ${total})</button></p>`;
 }
 
 function fmtBytes(n) {
@@ -555,6 +566,7 @@ function libraryView() {
         }
       </p>
       ${body}
+      ${moreButton("library", state.files.length, state.filesTotal)}
       ${state.openFileId ? linkPanelHtml(state.openFileId, state.fileLinks) : `<div id="link-panel"></div>`}
     </section>
   `;
@@ -700,6 +712,7 @@ function peopleView() {
       </p>
       <p class="flash">${escapeHtml(state.flash)}</p>
       <div class="person-grid">${cards || `<div class="empty">No people match.</div>`}</div>
+      ${moreButton("people", state.users.length, state.usersTotal)}
     </section>
   `;
 }
@@ -1110,8 +1123,12 @@ async function render() {
 
   if (state.view === "library") {
     try {
-      const path = state.libraryShowAll ? "/api/files?all=1" : "/api/files";
-      state.files = await api(path);
+      const params = new URLSearchParams();
+      params.set("skip", "0");
+      params.set("limit", String(Math.max(LIST_PAGE, state.files.length) || LIST_PAGE));
+      if (state.libraryShowAll) params.set("all", "1");
+      state.files = await api(`/api/files?${params}`);
+      state.filesTotal = lastTotalCount;
       state.libraryError = "";
       if (state.openFileId) {
         state.fileLinks = await api(`/api/files/${state.openFileId}/links`);
@@ -1122,7 +1139,13 @@ async function render() {
       state.fileLinks = [];
     }
   }
-  if (state.view === "people" && isStaff()) state.users = await api("/api/admin/users");
+  if (state.view === "people" && isStaff()) {
+    const params = new URLSearchParams();
+    params.set("skip", "0");
+    params.set("limit", String(Math.max(LIST_PAGE, state.users.length) || LIST_PAGE));
+    state.users = await api(`/api/admin/users?${params}`);
+    state.usersTotal = lastTotalCount;
+  }
   if (state.view === "invites" && isStaff()) state.invites = await api("/api/admin/invites");
   if (state.view === "ops" && isStaff()) {
     try {
@@ -1401,7 +1424,29 @@ document.addEventListener("click", async (e) => {
   if (t.id === "all-files") {
     state.libraryShowAll = !state.libraryShowAll;
     state.openFileId = null;
+    state.files = [];
     await render();
+  }
+  if (t.dataset.more === "library") {
+    const params = new URLSearchParams();
+    params.set("skip", String(state.files.length));
+    params.set("limit", String(LIST_PAGE));
+    if (state.libraryShowAll) params.set("all", "1");
+    const batch = await api(`/api/files?${params}`);
+    state.files = state.files.concat(batch);
+    state.filesTotal = lastTotalCount;
+    await render();
+    return;
+  }
+  if (t.dataset.more === "people") {
+    const params = new URLSearchParams();
+    params.set("skip", String(state.users.length));
+    params.set("limit", String(LIST_PAGE));
+    const batch = await api(`/api/admin/users?${params}`);
+    state.users = state.users.concat(batch);
+    state.usersTotal = lastTotalCount;
+    await render();
+    return;
   }
   if (t.dataset.dropTtl !== undefined) {
     e.preventDefault();
