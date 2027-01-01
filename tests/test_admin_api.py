@@ -197,6 +197,28 @@ def test_audit_log_staff_readonly(
     )
 
 
+def test_list_audit_skip_limit_and_total(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    for _ in range(2):
+        minted = client.post(
+            "/api/admin/invites",
+            json={"role": "user", "expires_hours": 24},
+            headers=auth_headers,
+        )
+        assert minted.status_code == 200, minted.text
+
+    page = client.get("/api/admin/audit?skip=0&limit=1", headers=auth_headers)
+    assert page.status_code == 200
+    assert len(page.json()) == 1
+    assert int(page.headers["x-total-count"]) >= 2
+
+    rest = client.get("/api/admin/audit?skip=1&limit=1", headers=auth_headers)
+    assert rest.status_code == 200
+    assert len(rest.json()) == 1
+    assert rest.json()[0]["id"] != page.json()[0]["id"]
+
+
 def test_people_and_invites_export(
     client: TestClient, auth_headers: dict[str, str], user_headers: dict[str, str]
 ) -> None:
