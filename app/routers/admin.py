@@ -24,6 +24,15 @@ async def get_analytics(
     return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})
 
 
+@router.get("/abuse")
+async def list_abuse(
+    current_user: User = Depends(get_current_superuser),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    payload = await AdminService(db).list_abuse()
+    return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})
+
+
 @router.get("/users", response_model=list[UserResponse])
 async def list_users(
     current_user: User = Depends(get_current_superuser),

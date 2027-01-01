@@ -434,6 +434,22 @@ tr.selected-row td { color: var(--gold); }
 .funnel-row .meter { margin: 0; }
 .health-card { margin: 0 0 0.85rem; }
 .health-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.5rem; }
+.abuse-list {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.abuse-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: baseline;
+  border-top: 1px solid rgba(69, 59, 29, 0.45);
+  padding: 0.35rem 0 0;
+}
+.abuse-list code { color: var(--cursor); font-size: 0.82rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .ripple { animation: none; }

@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.limits import BLOCK_KEY_PREFIX, BLOCK_SECONDS, DEFAULT_RATE_LIMIT
+from app.core.redis_client import get_redis
 from app.database.models.audit_log import AuditLog
 from app.database.models.blocked_ip import BlockedIP
 from app.database.models.file import DownloadLink, File
@@ -18,6 +20,17 @@ from app.repositories.blocked_ip import BlockedIPRepository
 from app.repositories.file import DownloadLinkRepository, FileRepository
 from app.repositories.settings import SettingsRepository
 from app.repositories.user import UserRepository
+
+
+async def _scan_keys(redis, pattern: str, *, cap: int = 200) -> list[str]:
+    cursor = 0
+    found: list[str] = []
+    for _ in range(32):
+        cursor, batch = await redis.scan(cursor=cursor, match=pattern, count=50)
+        found.extend(str(item) for item in batch)
+        if cursor == 0 or len(found) >= cap:
+            break
+    return found[:cap]
 
 
 class AdminService:
@@ -199,6 +212,42 @@ class AdminService:
                 "conversion_pct": conversion_pct,
                 **funnel,
             },
+        }
+
+    async def list_abuse(self) -> dict:
+        redis_blocks: list[dict] = []
+        limiter_key_count = 0
+        redis_ok = True
+        try:
+            redis = await get_redis()
+            for key in await _scan_keys(redis, f"{BLOCK_KEY_PREFIX}*", cap=200):
+                ttl = int(await redis.ttl(key))
+                ip = str(key)[len(BLOCK_KEY_PREFIX) :]
+                if not ip:
+                    continue
+                redis_blocks.append({"ip": ip, "ttl_seconds": max(ttl, 0)})
+            redis_blocks.sort(key=lambda row: row["ttl_seconds"])
+            limiter_key_count = len(await _scan_keys(redis, "LIMITS:*", cap=200))
+        except Exception:
+            redis_ok = False
+
+        db_rows = await self.blocked_repo.list_recent(50)
+        db_blocks = [
+            {
+                "ip": row.ip_address,
+                "reason": row.reason,
+                "blocked_at": row.blocked_at.isoformat() if row.blocked_at else None,
+            }
+            for row in db_rows
+        ]
+        return {
+            "default_limit": DEFAULT_RATE_LIMIT,
+            "block_seconds": BLOCK_SECONDS,
+            "redis_ok": redis_ok,
+            "redis_blocks": redis_blocks,
+            "limiter_key_count": limiter_key_count,
+            "db_blocks": db_blocks,
+            "read_only": True,
         }
 
     async def log_audit(

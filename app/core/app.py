@@ -14,6 +14,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.config import RedisConfig
+from app.core.limits import BLOCK_KEY_PREFIX, BLOCK_SECONDS, DEFAULT_RATE_LIMIT
 from app.core.middleware import IPBlockingMiddleware
 from app.core.redis_client import get_redis
 
@@ -60,7 +61,7 @@ def create_app(*, lifespan=None) -> FastAPI:
     limiter = Limiter(
         key_func=get_client_ip,
         storage_uri=storage_uri,
-        default_limits=["100/minute"],
+        default_limits=[DEFAULT_RATE_LIMIT],
     )
 
     app = FastAPI(
@@ -78,8 +79,8 @@ def create_app(*, lifespan=None) -> FastAPI:
         try:
             redis_client = await get_redis()
             await redis_client.setex(
-                f"blocked_ip:{client_ip}",
-                3600,  # Block for 1 hour
+                f"{BLOCK_KEY_PREFIX}{client_ip}",
+                BLOCK_SECONDS,
                 "1",
             )
         except Exception as e:

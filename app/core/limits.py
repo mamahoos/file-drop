@@ -1,0 +1,3 @@
+DEFAULT_RATE_LIMIT = "100/minute"
+BLOCK_SECONDS = 3600
+BLOCK_KEY_PREFIX = "blocked_ip:"

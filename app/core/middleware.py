@@ -5,6 +5,7 @@
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from app.core.limits import BLOCK_KEY_PREFIX
 from app.core.redis_client import get_redis
 
 
@@ -20,7 +21,7 @@ class IPBlockingMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
         client_ip = self._get_client_ip(request)
         redis_client = await get_redis()
-        blocked_key = f"blocked_ip:{client_ip}"
+        blocked_key = f"{BLOCK_KEY_PREFIX}{client_ip}"
         if await redis_client.get(blocked_key):
             return Response(
                 content='{"detail":"IP blocked"}',

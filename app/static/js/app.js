@@ -22,6 +22,8 @@ const state = {
   analytics: null,
   analyticsError: "",
   health: null,
+  abuse: null,
+  abuseError: "",
   uploading: false,
   uploadPct: 0,
   uploadName: "",
@@ -695,6 +697,48 @@ function invitesView() {
   `;
 }
 
+function fmtTtl(seconds) {
+  const n = Number(seconds) || 0;
+  if (n <= 0) return "expired";
+  if (n < 60) return `${n}s`;
+  if (n < 3600) return `${Math.ceil(n / 60)}m`;
+  return `${Math.floor(n / 3600)}h ${Math.ceil((n % 3600) / 60)}m`;
+}
+
+function abuseCard() {
+  if (state.abuseError) {
+    return `<section class="card error-box"><p class="kicker">abuse</p><h1>Rate limit</h1><p class="error">${escapeHtml(state.abuseError)}</p></section>`;
+  }
+  const a = state.abuse;
+  if (!a) {
+    return `<section class="card"><p class="kicker">abuse</p><h1>Rate limit</h1><p class="empty">No limiter snapshot.</p></section>`;
+  }
+  const live = a.redis_blocks || [];
+  const durable = a.db_blocks || [];
+  const rows = live
+    .map(
+      (row) => `
+        <li>
+          <code>${escapeHtml(row.ip)}</code>
+          <span class="hint">${fmtTtl(row.ttl_seconds)} left</span>
+        </li>`
+    )
+    .join("");
+  return `
+    <section class="card">
+      <p class="kicker">abuse</p>
+      <h1>Rate limit</h1>
+      <p class="lede">${escapeHtml(a.default_limit || "100/minute")} per IP. A 429 writes a Redis block for ${a.block_seconds || 3600}s. This list is read-only.</p>
+      <p class="hint">${live.length} live block${live.length === 1 ? "" : "s"} · ${a.limiter_key_count || 0} limiter keys · ${durable.length} durable row${durable.length === 1 ? "" : "s"} · redis ${a.redis_ok ? "up" : "down"}</p>
+      ${
+        rows
+          ? `<ul class="abuse-list">${rows}</ul>`
+          : `<p class="empty">No live IP blocks.</p>`
+      }
+    </section>
+  `;
+}
+
 function funnelPct(n, minted) {
   if (!minted) return 0;
   return Math.min(100, (100 * n) / minted);
@@ -725,12 +769,13 @@ function healthCard() {
 
 function analyticsView() {
   const stack = healthCard();
+  const abuse = abuseCard();
   if (state.analyticsError) {
-    return `${stack}<section class="card error-box"><p class="kicker">ops</p><h1>Analytics</h1><p class="error">${escapeHtml(state.analyticsError)}</p></section>`;
+    return `${stack}${abuse}<section class="card error-box"><p class="kicker">ops</p><h1>Analytics</h1><p class="error">${escapeHtml(state.analyticsError)}</p></section>`;
   }
   const a = state.analytics;
   if (!a) {
-    return `${stack}<section class="card"><p class="kicker">ops</p><h1>Analytics</h1><p class="empty">No snapshot yet.</p></section>`;
+    return `${stack}${abuse}<section class="card"><p class="kicker">ops</p><h1>Analytics</h1><p class="empty">No snapshot yet.</p></section>`;
   }
   const u = a.usage || {};
   const funnel = a.invite_funnel || {};
@@ -772,6 +817,7 @@ function analyticsView() {
       <h1>Analytics</h1>
       <p class="lede">Live counts from origin. No tokens, hashes, or object keys. Quota-hot means ≥80% of a byte cap.</p>
       ${stack}
+      ${abuseCard()}
       <div class="stat-grid">
         ${stats
           .map(
@@ -887,6 +933,13 @@ async function render() {
     } catch (err) {
       state.analytics = null;
       state.analyticsError = err.message || "Could not load analytics";
+    }
+    try {
+      state.abuse = await api("/api/admin/abuse");
+      state.abuseError = "";
+    } catch (err) {
+      state.abuse = null;
+      state.abuseError = err.message || "Could not load rate-limit view";
     }
   }
 

@@ -77,3 +77,41 @@ def test_analytics_staff_only(
     spa = client.get("/ops")
     assert spa.status_code == 200
     assert "text/html" in spa.headers.get("content-type", "")
+
+
+def test_abuse_staff_readonly(
+    client: TestClient, auth_headers: dict[str, str], user_headers: dict[str, str]
+) -> None:
+    import asyncio
+
+    from app.core.limits import BLOCK_KEY_PREFIX, BLOCK_SECONDS, DEFAULT_RATE_LIMIT
+    from app.core.redis_client import get_redis
+
+    assert client.get("/api/admin/abuse").status_code == 401
+    assert client.get("/api/admin/abuse", headers=user_headers).status_code == 403
+
+    async def _seed() -> None:
+        redis = await get_redis()
+        await redis.setex(f"{BLOCK_KEY_PREFIX}203.0.113.9", 90, "1")
+
+    asyncio.run(_seed())
+    try:
+        snap = client.get("/api/admin/abuse", headers=auth_headers)
+        assert snap.status_code == 200, snap.text
+        assert "no-store" in snap.headers.get("cache-control", "")
+        data = snap.json()
+        assert data["read_only"] is True
+        assert data["default_limit"] == DEFAULT_RATE_LIMIT
+        assert data["block_seconds"] == BLOCK_SECONDS
+        ips = [row["ip"] for row in data["redis_blocks"]]
+        assert "203.0.113.9" in ips
+        ttl = next(row["ttl_seconds"] for row in data["redis_blocks"] if row["ip"] == "203.0.113.9")
+        assert 0 < ttl <= 90
+        assert "unblock" not in snap.text.lower()
+    finally:
+
+        async def _clear() -> None:
+            redis = await get_redis()
+            await redis.delete(f"{BLOCK_KEY_PREFIX}203.0.113.9")
+
+        asyncio.run(_clear())
