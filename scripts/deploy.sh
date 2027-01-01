@@ -9,4 +9,4 @@ zip -r "$ZIP_NAME" . \
   -x "*.zip" -x "uploads/*" -x "logs/*" -x ".pytest_cache/*" -x "graphify-out/*"
 echo "Package: $ZIP_NAME"
 echo "On the server: fill .env from .env.example, ./scripts/bootstrap-db.sh, then"
-echo "docker compose -f compose.infra.yml -f compose.yaml up -d --build"
+echo "docker compose -f compose.yaml -f compose.prod.yaml up -d --build"

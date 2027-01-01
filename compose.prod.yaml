@@ -1,0 +1,32 @@
+# Joins existing infra-postgres and infra-traefik. Does not run those services.
+# docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+name: fus
+
+services:
+  app:
+    environment:
+      POSTGRES_HOST: ${POSTGRES_HOST:-infra-postgres}
+      TRUST_PROXY: "true"
+    networks:
+      - fus_internal
+      - infra_db_net
+      - infra_proxy_net
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=infra_proxy_net
+      - traefik.http.routers.fus.rule=Host(`${TRAEFIK_HOST:?set TRAEFIK_HOST}`)
+      - traefik.http.routers.fus.entrypoints=web
+      - traefik.http.routers.fus.middlewares=security-headers@file
+      - traefik.http.services.fus.loadbalancer.server.port=8000
+
+networks:
+  fus_internal:
+    name: fus_internal
+    driver: bridge
+    internal: true
+  infra_db_net:
+    external: true
+    name: infra_db_net
+  infra_proxy_net:
+    external: true
+    name: infra_proxy_net

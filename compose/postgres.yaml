@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-fus}
+    volumes:
+      - local_pg_data:/var/lib/postgresql/data
+    networks:
+      - fus_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fus}"]
+      interval: 5s
+      timeout: 5s
+      retries: 8
+    mem_limit: 192m
+
+volumes:
+  local_pg_data:

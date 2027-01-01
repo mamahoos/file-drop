@@ -21,16 +21,16 @@ This document is the contract for backend, UI, and compose. Do not skip UI for a
 
 ## Compose modules
 
-Two files, one project name `fus`:
+Project name `fus`. Core file `compose.yaml` includes `compose/redis.yaml`, `compose/garage.yaml`, and `compose/app.yaml` on `fus_internal`. App waits for Redis healthy, Garage healthy, and `garage-init` completed. Traefik host comes from `TRAEFIK_HOST` (laptop default `files.localhost`).
 
-1. `compose.infra.yml` — Redis + Garage on internal `fus_internal`.
-2. `compose.yaml` — FastAPI app. Joins `fus_internal`, `infra_db_net`, `infra_proxy_net`. Traefik labels; host from `TRAEFIK_HOST`. Waits for Redis healthy, Garage healthy, and `garage-init` completed.
+Overlays are mutually exclusive:
 
 ```bash
-docker compose -f compose.infra.yml -f compose.yaml up -d
+docker compose -f compose.yaml -f compose.local.yaml up -d   # Postgres + Traefik, http://files.localhost
+docker compose -f compose.yaml -f compose.prod.yaml up -d    # join infra_db_net + infra_proxy_net
 ```
 
-Local laptop (optional Postgres, no Traefik): `compose.dev.yaml`.
+Prod does not bundle Postgres or Traefik. Laptop overlay may. Public hostnames still stay in env, not git.
 
 App database: `scripts/bootstrap-db.sh` against `infra-postgres` (role + database owned by the app). Secrets only from env.
 

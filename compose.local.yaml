@@ -1,0 +1,35 @@
+# Self-contained laptop: Postgres + Traefik, origin http://files.localhost
+# docker compose -f compose.yaml -f compose.local.yaml up -d --build
+name: fus
+
+include:
+  - compose/postgres.yaml
+  - compose/traefik.yaml
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PYPI_SOURCE: pypi
+    environment:
+      POSTGRES_HOST: db
+      BASE_URL: ${BASE_URL:-http://files.localhost}
+      TRAEFIK_HOST: ${TRAEFIK_HOST:-files.localhost}
+      TRUST_PROXY: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=fus_internal
+      - traefik.http.routers.fus.rule=Host(`${TRAEFIK_HOST:-files.localhost}`)
+      - traefik.http.routers.fus.entrypoints=web
+      - traefik.http.services.fus.loadbalancer.server.port=8000
+
+networks:
+  fus_internal:
+    name: fus_internal
+    driver: bridge
+    internal: false
