@@ -131,7 +131,7 @@ function tabs() {
   return items
     .map(
       ([id, label]) =>
-        `<button class="tab ${state.view === id ? "active" : ""}" data-view="${id}">${label}</button>`
+        `<button type="button" class="tab ${state.view === id ? "active" : ""}" data-view="${id}"${state.view === id ? ' aria-current="page"' : ""}>${label}</button>`
     )
     .join("");
 }
@@ -139,13 +139,14 @@ function tabs() {
 function shell(inner) {
   if (!state.me) return inner;
   return `
+    <a class="skip-link" href="#main">Skip to content</a>
     <header class="top">
       <div class="brand"><strong>FUS</strong><span>controlled uploads</span></div>
       <div class="who">${escapeHtml(state.me.username)} · ${escapeHtml(state.me.role)} <button type="button" data-logout>Sign out</button></div>
     </header>
-    <nav class="tabs">${tabs()}</nav>
-    <main class="view ripple">${inner}</main>
-    <nav class="bottom-nav">${tabs()}</nav>
+    <nav class="tabs" aria-label="Primary">${tabs()}</nav>
+    <main id="main" class="view ripple" tabindex="-1">${inner}</main>
+    <nav class="bottom-nav" aria-label="Primary">${tabs()}</nav>
   `;
 }
 
@@ -395,7 +396,7 @@ function dropView() {
         <h1>Drop a file</h1>
         <p>${fmtBytes(me.uploaded_bytes)} used · ${fmtBytes(me.upload_quota_bytes)} · ${me.upload_count}${me.upload_quota_count != null ? " / " + me.upload_quota_count : ""} files</p>
         <div class="meter ${quotaClass(me)}"><span style="width:${pct}%"></span></div>
-        <div id="drop" class="drop ${state.uploading ? "busy" : ""} ${state.notice && !state.noticeOk ? "err" : ""}" tabindex="0" aria-busy="${state.uploading ? "true" : "false"}">
+        <div id="drop" class="drop ${state.uploading ? "busy" : ""} ${state.notice && !state.noticeOk ? "err" : ""}" role="button" tabindex="0" aria-label="Choose a file to upload" aria-busy="${state.uploading ? "true" : "false"}">
           <p class="drop-copy">${state.uploading ? "Sending to origin…" : "Drop or click. The object key is random; the name stays in metadata. One file at a time."}</p>
           ${
             state.uploading
@@ -1599,6 +1600,11 @@ document.addEventListener("drop", async (e) => {
 
 document.addEventListener("keydown", (e) => {
   const el = e.target;
+  if (el instanceof HTMLElement && el.id === "drop" && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    if (!state.uploading) document.getElementById("file")?.click();
+    return;
+  }
   if (!(el instanceof HTMLInputElement) || !el.dataset.chipFor) return;
   if (e.key !== "Enter") return;
   e.preventDefault();
