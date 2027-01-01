@@ -10,6 +10,18 @@ def test_home_returns_html(client: TestClient) -> None:
     assert "FUS" in resp.text
 
 
+def test_drop_script_has_progress_and_drop_errors(client: TestClient) -> None:
+    js = client.get("/static/js/app.js")
+    assert js.status_code == 200
+    text = js.text
+    assert "XMLHttpRequest" in text
+    assert "xhr.upload.onprogress" in text
+    assert "paintUploadProgress" in text
+    assert "Folders are not accepted" in text
+    assert "One file at a time" in text
+    assert "Empty files are not stored" in text
+
+
 def test_upload_requires_auth(client: TestClient) -> None:
     resp = client.post(
         "/api/files",

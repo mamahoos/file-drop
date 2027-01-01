@@ -176,6 +176,11 @@ button.danger { border-color: rgba(214, 92, 92, 0.4); color: var(--red); }
   background: #050c07;
 }
 .drop.hot { border-color: var(--gold); color: var(--fg); }
+.drop.busy { border-color: rgba(214, 184, 90, 0.45); color: var(--fg); }
+.drop.err { border-color: rgba(214, 92, 92, 0.45); }
+.drop-copy, .drop-name { margin: 0 0 0.5rem; }
+.drop-name { color: var(--cursor); }
+.drop .meter { margin: 0.6rem auto 0; max-width: 16rem; }
 
 .stack { display: grid; gap: 0.7rem; }
 

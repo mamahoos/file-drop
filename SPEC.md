@@ -58,6 +58,7 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 - Per-user `upload_quota_bytes` and `upload_quota_count` (`null` = unlimited; admins unlimited).
 - Dashboard meter: used / cap, gold when >80%, red when blocked.
 - Upload form refuses before the request if the file would exceed cap; server still enforces.
+- Drop shows **real upload progress** (bytes sent) in the zone. One file at a time. Folders, empty drops, extra files, MIME, and quota fail inline — not an alert. Progress updates the meter in place (no full re-render per tick).
 
 ## MIME allowlist — UI required
 

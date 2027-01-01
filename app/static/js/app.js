@@ -22,6 +22,10 @@ const state = {
   analytics: null,
   analyticsError: "",
   health: null,
+  uploading: false,
+  uploadPct: 0,
+  uploadName: "",
+  noticeOk: false,
 };
 
 function token() {
@@ -150,6 +154,114 @@ function mimeOk(fileType, filename) {
   });
 }
 
+function errorDetail(data, fallback) {
+  const detail = data && data.detail;
+  if (typeof detail === "string" && detail) return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((item) => item.msg || item).filter(Boolean).join("; ") || fallback;
+  }
+  return fallback;
+}
+
+function refuseReason(file) {
+  const me = state.me;
+  if (!file) return "Nothing to upload. Drop a single file.";
+  if (file.size === 0) return "Empty files are not stored.";
+  if (!mimeOk(file.type, file.name)) return "That type is not on your allowlist.";
+  if (me.upload_quota_bytes != null && me.uploaded_bytes + file.size > me.upload_quota_bytes) {
+    return "This file would exceed your byte quota.";
+  }
+  if (me.upload_quota_count != null && me.upload_count >= me.upload_quota_count) {
+    return "File-count quota is already used.";
+  }
+  return "";
+}
+
+function paintUploadProgress(pct, name) {
+  const bar = document.getElementById("upload-progress");
+  const label = document.getElementById("upload-progress-label");
+  if (bar) bar.style.width = `${pct}%`;
+  if (label) label.textContent = `${name} · ${pct}%`;
+}
+
+function postFile(body, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/files");
+    if (token()) xhr.setRequestHeader("Authorization", `Bearer ${token()}`);
+    xhr.upload.onprogress = (ev) => {
+      if (!ev.lengthComputable) return;
+      onProgress(Math.max(0, Math.min(100, Math.round((100 * ev.loaded) / ev.total))));
+    };
+    xhr.onload = () => {
+      let data = {};
+      try {
+        data = JSON.parse(xhr.responseText || "{}");
+      } catch {
+        data = {};
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new Error(errorDetail(data, xhr.statusText || "Upload failed")));
+    };
+    xhr.onerror = () => reject(new Error("Network error while sending the file."));
+    xhr.onabort = () => reject(new Error("Upload cancelled."));
+    xhr.send(body);
+  });
+}
+
+async function startUpload(file, preface) {
+  if (state.uploading) return;
+  const reason = refuseReason(file);
+  if (reason) {
+    state.notice = reason;
+    state.noticeOk = false;
+    await render();
+    return;
+  }
+  const opts = document.getElementById("upload-opts");
+  const fd = opts ? new FormData(opts) : new FormData();
+  const body = new FormData();
+  body.append("file", file);
+  const ttl = fd.get("ttl") ?? state.dropTtl;
+  if (ttl) {
+    const when = new Date(Date.now() + Number(ttl) * 1000).toISOString();
+    body.append("expires_at", when);
+  }
+  if (fd.get("max_downloads")) body.append("max_downloads", fd.get("max_downloads"));
+  if (fd.get("link_password")) body.append("link_password", fd.get("link_password"));
+  state.uploading = true;
+  state.uploadPct = 0;
+  state.uploadName = file.name;
+  state.notice = preface || `Sending ${file.name}…`;
+  state.noticeOk = true;
+  await render();
+  try {
+    const result = await postFile(body, (pct) => {
+      state.uploadPct = pct;
+      paintUploadProgress(pct, file.name);
+    });
+    state.lastLink = {
+      token: result.download_link.token,
+      has_password: result.download_link.has_password,
+      max_downloads: result.download_link.max_downloads,
+      filename: result.file.filename,
+      file_id: result.file.id,
+    };
+    state.notice = preface
+      ? `${preface} Link minted. Copy the gate path on the right.`
+      : "Link minted. Copy the gate path on the right.";
+    state.noticeOk = true;
+    state.me = await api("/api/auth/me");
+  } catch (err) {
+    state.notice = err.message || "Upload failed";
+    state.noticeOk = false;
+  } finally {
+    state.uploading = false;
+    state.uploadPct = 0;
+  }
+  await render();
+}
+
 function linkStatus(l) {
   if (!l.is_active) return "revoked";
   if (l.expires_at && new Date(l.expires_at).getTime() < Date.now()) return "expired";
@@ -173,8 +285,14 @@ function dropView() {
         <h1>Drop a file</h1>
         <p>${fmtBytes(me.uploaded_bytes)} used · ${fmtBytes(me.upload_quota_bytes)} · ${me.upload_count}${me.upload_quota_count != null ? " / " + me.upload_quota_count : ""} files</p>
         <div class="meter ${quotaClass(me)}"><span style="width:${pct}%"></span></div>
-        <div id="drop" class="drop" tabindex="0">
-          Drop or click. The object key is random; the name stays in metadata.
+        <div id="drop" class="drop ${state.uploading ? "busy" : ""} ${state.notice && !state.noticeOk ? "err" : ""}" tabindex="0" aria-busy="${state.uploading ? "true" : "false"}">
+          <p class="drop-copy">${state.uploading ? "Sending to origin…" : "Drop or click. The object key is random; the name stays in metadata. One file at a time."}</p>
+          ${
+            state.uploading
+              ? `<p id="upload-progress-label" class="drop-name">${escapeHtml(state.uploadName)} · ${state.uploadPct}%</p>
+                 <div class="meter"><span id="upload-progress" style="width:${state.uploadPct}%"></span></div>`
+              : ""
+          }
           <input id="file" type="file" hidden>
         </div>
         <form id="upload-opts" class="stack" style="margin-top:0.8rem">
@@ -199,7 +317,7 @@ function dropView() {
           <label><span>Link password (optional, write-once)</span>
             <input name="link_password" type="password" autocomplete="new-password" placeholder="never shown again">
           </label>
-          <p class="${state.notice ? "hint" : "hint"}" id="upload-msg">${escapeHtml(state.notice)}</p>
+          <p class="${state.noticeOk ? "ok" : state.notice ? "error" : "hint"}" id="upload-msg">${escapeHtml(state.notice)}</p>
         </form>
       </section>
       <section class="card">
@@ -864,6 +982,7 @@ document.addEventListener("click", async (e) => {
   }
   if (t.id === "drop" || t.closest?.("#drop")) {
     if (t.id === "file") return;
+    if (state.uploading) return;
     document.getElementById("file")?.click();
   }
   if (t.dataset.copy) {
@@ -969,49 +1088,8 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("change", async (e) => {
   const input = e.target;
   if (!(input instanceof HTMLInputElement) || input.id !== "file" || !input.files?.[0]) return;
-  const file = input.files[0];
-  const me = state.me;
-  if (!mimeOk(file.type, file.name)) {
-    state.notice = "That type is not on your allowlist.";
-    await render();
-    return;
-  }
-  if (me.upload_quota_bytes != null && me.uploaded_bytes + file.size > me.upload_quota_bytes) {
-    state.notice = "This file would exceed your byte quota.";
-    await render();
-    return;
-  }
-  if (me.upload_quota_count != null && me.upload_count >= me.upload_quota_count) {
-    state.notice = "File-count quota is already used.";
-    await render();
-    return;
-  }
-  const opts = document.getElementById("upload-opts");
-  const fd = new FormData(opts);
-  const body = new FormData();
-  body.append("file", file);
-  const ttl = fd.get("ttl") ?? state.dropTtl;
-  if (ttl) {
-    const when = new Date(Date.now() + Number(ttl) * 1000).toISOString();
-    body.append("expires_at", when);
-  }
-  if (fd.get("max_downloads")) body.append("max_downloads", fd.get("max_downloads"));
-  if (fd.get("link_password")) body.append("link_password", fd.get("link_password"));
-  try {
-    const result = await api("/api/files", { method: "POST", body });
-    state.lastLink = {
-      token: result.download_link.token,
-      has_password: result.download_link.has_password,
-      max_downloads: result.download_link.max_downloads,
-      filename: result.file.filename,
-      file_id: result.file.id,
-    };
-    state.notice = "Link minted. Copy the gate path on the right.";
-    state.me = await api("/api/auth/me");
-  } catch (err) {
-    state.notice = err.message;
-  }
-  await render();
+  await startUpload(input.files[0]);
+  input.value = "";
 });
 
 document.addEventListener("submit", async (e) => {
@@ -1034,23 +1112,44 @@ document.addEventListener("submit", async (e) => {
 
 document.addEventListener("dragover", (e) => {
   const drop = document.getElementById("drop");
-  if (drop && drop.contains(e.target)) {
+  if (!drop) return;
+  if (drop.contains(e.target) || e.target === drop) {
     e.preventDefault();
-    drop.classList.add("hot");
+    if (!state.uploading) drop.classList.add("hot");
   }
+});
+document.addEventListener("dragleave", (e) => {
+  const drop = document.getElementById("drop");
+  if (!drop) return;
+  if (!drop.contains(e.relatedTarget)) drop.classList.remove("hot");
 });
 document.addEventListener("drop", async (e) => {
   const drop = document.getElementById("drop");
-  if (!drop || !drop.contains(e.target)) return;
+  if (!drop || !(drop.contains(e.target) || e.target === drop)) return;
   e.preventDefault();
   drop.classList.remove("hot");
-  const file = e.dataTransfer?.files?.[0];
-  if (!file) return;
-  const input = document.getElementById("file");
-  const dt = new DataTransfer();
-  dt.items.add(file);
-  input.files = dt.files;
-  input.dispatchEvent(new Event("change", { bubbles: true }));
+  if (state.uploading) {
+    state.notice = "Wait for the current send to finish.";
+    state.noticeOk = false;
+    await render();
+    return;
+  }
+  const items = [...(e.dataTransfer?.items || [])];
+  if (items.some((item) => item.webkitGetAsEntry?.()?.isDirectory)) {
+    state.notice = "Folders are not accepted. Drop a single file.";
+    state.noticeOk = false;
+    await render();
+    return;
+  }
+  const files = [...(e.dataTransfer?.files || [])];
+  if (!files.length) {
+    state.notice = "Nothing to upload. Drop a single file.";
+    state.noticeOk = false;
+    await render();
+    return;
+  }
+  const extra = files.length > 1 ? `One file at a time. Sending ${files[0].name}, ignoring ${files.length - 1} more.` : "";
+  await startUpload(files[0], extra);
 });
 
 document.addEventListener("keydown", (e) => {
