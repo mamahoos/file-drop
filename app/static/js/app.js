@@ -11,6 +11,14 @@ const state = {
   inviteFilter: "open",
   peopleQuery: "",
   flash: "",
+  lastLink: null,
+  openFileId: null,
+  fileLinks: [],
+  dropTtl: "86400",
+  libraryQuery: "",
+  libraryShowAll: false,
+  libraryError: "",
+  pendingDelete: null,
 };
 
 function token() {
@@ -126,13 +134,34 @@ function inviteView(preview, error = "") {
   `;
 }
 
+function mimeOk(fileType, filename) {
+  if (isStaff()) return true;
+  const types = parseChips(state.me.allowed_mime_types);
+  if (!types.length) return true;
+  const guessed = (fileType || "").toLowerCase();
+  return types.some((rule) => {
+    const r = rule.toLowerCase();
+    if (r.endsWith("/*")) return guessed.startsWith(r.slice(0, -1));
+    return guessed === r;
+  });
+}
+
+function linkStatus(l) {
+  if (!l.is_active) return "revoked";
+  if (l.expires_at && new Date(l.expires_at).getTime() < Date.now()) return "expired";
+  if (l.max_downloads != null && l.download_count >= l.max_downloads) return "exhausted";
+  return "open";
+}
+
 function dropView() {
   const me = state.me;
   const pct =
     me.upload_quota_bytes != null
       ? Math.min(100, (100 * me.uploaded_bytes) / me.upload_quota_bytes)
       : 8;
-  const types = (me.allowed_mime_types || "").split(",").filter(Boolean);
+  const types = parseChips(me.allowed_mime_types);
+  const ttl = state.dropTtl;
+  const last = state.lastLink;
   return `
     <div class="grid two">
       <section class="card">
@@ -141,25 +170,32 @@ function dropView() {
         <p>${fmtBytes(me.uploaded_bytes)} used · ${fmtBytes(me.upload_quota_bytes)} · ${me.upload_count}${me.upload_quota_count != null ? " / " + me.upload_quota_count : ""} files</p>
         <div class="meter ${quotaClass(me)}"><span style="width:${pct}%"></span></div>
         <div id="drop" class="drop" tabindex="0">
-          Drop here or click. Original name stays in metadata; object key is random.
+          Drop or click. The object key is random; the name stays in metadata.
           <input id="file" type="file" hidden>
         </div>
         <form id="upload-opts" class="stack" style="margin-top:0.8rem">
-          <label><span>Link expiry</span>
-            <select name="ttl">
-              <option value="3600">1 hour</option>
-              <option value="86400" selected>1 day</option>
-              <option value="604800">7 days</option>
-              <option value="">Never</option>
-            </select>
+          <label><span>First link expiry</span>
+            <div class="quota-row">
+              <input type="hidden" name="ttl" value="${ttl}">
+              <button type="button" data-drop-ttl="3600" class="${ttl === "3600" ? "on" : ""}">1h</button>
+              <button type="button" data-drop-ttl="86400" class="${ttl === "86400" ? "on" : ""}">1d</button>
+              <button type="button" data-drop-ttl="604800" class="${ttl === "604800" ? "on" : ""}">7d</button>
+              <button type="button" data-drop-ttl="" class="${ttl === "" ? "on" : ""}">never</button>
+            </div>
           </label>
-          <label><span>Max downloads (empty = unlimited)</span>
-            <input name="max_downloads" type="number" min="1" placeholder="unlimited">
+          <label><span>Max downloads</span>
+            <div class="quota-row">
+              <input name="max_downloads" type="number" min="1" placeholder="unlimited">
+              <button type="button" data-preset-max="1">1</button>
+              <button type="button" data-preset-max="5">5</button>
+              <button type="button" data-preset-max="20">20</button>
+              <button type="button" data-preset-max="">∞</button>
+            </div>
           </label>
-          <label><span>Link password (optional)</span>
-            <input name="link_password" type="password" autocomplete="off">
+          <label><span>Link password (optional, write-once)</span>
+            <input name="link_password" type="password" autocomplete="new-password" placeholder="never shown again">
           </label>
-          <p class="hint" id="upload-msg">${state.notice}</p>
+          <p class="${state.notice ? "hint" : "hint"}" id="upload-msg">${escapeHtml(state.notice)}</p>
         </form>
       </section>
       <section class="card">
@@ -167,39 +203,145 @@ function dropView() {
         <h1>Types you may send</h1>
         <div class="chips">${
           types.length
-            ? types.map((t) => `<span class="chip">${t.trim()}</span>`).join("")
+            ? types.map((t) => `<span class="chip">${escapeHtml(t)}</span>`).join("")
             : '<span class="chip">global default</span>'
         }</div>
-        <p class="lede" style="margin-top:1rem">Staff bypass the allowlist. Everyone else is fail-closed against the combined list.</p>
+        <p class="lede" style="margin-top:1rem">Staff bypass the list. Everyone else is fail-closed. The server still checks.</p>
+        ${
+          last
+            ? `<div class="result">
+            <p class="kicker">last link</p>
+            <h2>${escapeHtml(last.filename)}</h2>
+            <div class="path-row">
+              <code>/d/${escapeHtml(last.token)}</code>
+              <button type="button" data-copy="/d/${escapeHtml(last.token)}">Copy</button>
+            </div>
+            <p class="hint">${last.has_password ? "passworded · " : ""}${last.max_downloads != null ? last.max_downloads + " downloads max · " : ""}gate on this origin</p>
+            <p class="row-actions">
+              <a class="btn" href="/d/${escapeHtml(last.token)}">Open gate</a>
+              <button type="button" data-links="${last.file_id}">Manage links</button>
+            </p>
+          </div>`
+            : `<p class="empty">No file this session yet. Set expiry and password, then drop.</p>`
+        }
       </section>
     </div>
   `;
 }
 
-function libraryView() {
-  const rows = state.files
-    .map(
-      (f) => `
-      <tr>
-        <td>${escapeHtml(f.filename)}<br><span class="hint">${fmtBytes(f.size_bytes)} · ${f.mime_type || "unknown"}</span></td>
-        <td class="row-actions">
-          <button data-links="${f.id}">Links</button>
-          <button class="danger" data-del="${f.id}">Delete</button>
-        </td>
-      </tr>`
-    )
+function linkPanelHtml(fileId, links) {
+  const file = state.files.find((f) => f.id === Number(fileId));
+  const cards = (links || [])
+    .map((l) => {
+      const st = linkStatus(l);
+      return `
+        <article class="invite-card">
+          <div class="invite-head">
+            <div>
+              <p class="kicker">${l.has_password ? "passworded" : "open gate"}</p>
+              <h2>/d/${escapeHtml(l.token.slice(0, 8))}…</h2>
+            </div>
+            <span class="pill ${st}">${st}</span>
+          </div>
+          <div class="path-row">
+            <code>/d/${escapeHtml(l.token)}</code>
+            <button type="button" data-copy="/d/${escapeHtml(l.token)}">Copy</button>
+          </div>
+          <p class="hint">${l.download_count}${l.max_downloads != null ? " / " + l.max_downloads : ""} downloads · expires ${relativeTime(l.expires_at)}</p>
+          ${st === "open" ? `<button class="danger" type="button" data-revlink="${l.id}">Revoke</button>` : ""}
+        </article>`;
+    })
     .join("");
   return `
-    <section class="card">
+    <div class="result" id="link-panel" data-file="${fileId}">
+      <p class="kicker">links</p>
+      <h1>${file ? escapeHtml(file.filename) : "File"}</h1>
+      <p class="lede">Password is write-once. Revoke stops new downloads; the object stays.</p>
+      <form id="new-link" class="stack" data-file="${fileId}">
+        <label><span>Expiry</span>
+          <div class="quota-row">
+            <input type="hidden" name="ttl" value="86400">
+            <button type="button" data-link-ttl="3600">1h</button>
+            <button type="button" data-link-ttl="86400" class="on">1d</button>
+            <button type="button" data-link-ttl="604800">7d</button>
+            <button type="button" data-link-ttl="" >never</button>
+          </div>
+        </label>
+        <label><span>Max downloads</span>
+          <input name="max_downloads" type="number" min="1" placeholder="unlimited">
+        </label>
+        <label><span>Password (optional)</span>
+          <input name="link_password" type="password" autocomplete="new-password" placeholder="never shown again">
+        </label>
+        <button class="gold" type="submit">Mint link</button>
+      </form>
+      <div class="invite-grid" style="margin-top:0.8rem">${cards || `<div class="empty">No links yet.</div>`}</div>
+    </div>
+  `;
+}
+
+function libraryView() {
+  const q = state.libraryQuery.trim().toLowerCase();
+  const list = state.files.filter(
+    (f) =>
+      !q ||
+      f.filename.toLowerCase().includes(q) ||
+      (f.mime_type || "").toLowerCase().includes(q)
+  );
+  const cards = list
+    .map((f) => {
+      const open = state.openFileId === f.id;
+      const pending = state.pendingDelete === f.id;
+      return `
+        <article class="file-card ${open ? "open" : ""}">
+          <div class="person-head">
+            <div>
+              <p class="kicker">${escapeHtml(f.mime_type || "unknown")}</p>
+              <h2 title="${escapeHtml(f.filename)}">${escapeHtml(f.filename)}</h2>
+            </div>
+            <span class="pill ${open ? "open" : ""}">${fmtBytes(f.size_bytes)}</span>
+          </div>
+          <p class="hint">${relativeTime(f.created_at)}</p>
+          <div class="row-actions">
+            <button type="button" data-links="${f.id}" class="${open ? "gold" : ""}">Links</button>
+            <button type="button" class="danger" data-del="${f.id}">${pending ? "Confirm delete" : "Delete file"}</button>
+          </div>
+        </article>`;
+    })
+    .join("");
+  let body;
+  if (state.libraryError) {
+    body = `<div class="empty error-box"><p class="error">${escapeHtml(state.libraryError)}</p><button type="button" data-view="library">Retry</button></div>`;
+  } else if (!state.files.length) {
+    body = `<div class="empty">
+        <p>Nothing stored yet.</p>
+        <p class="hint">Uploads you make on Drop land here. Links are minted per file.</p>
+        <button type="button" class="gold" data-view="drop">Go to Drop</button>
+      </div>`;
+  } else if (!list.length) {
+    body = `<div class="empty">No files match “${escapeHtml(state.libraryQuery)}”.</div>`;
+  } else {
+    body = `<div class="file-grid">${cards}</div>`;
+  }
+  return `
+    <section>
       <p class="kicker">own files</p>
       <h1>Library</h1>
-      <p class="lede">You only see files you uploaded${isStaff() ? " (staff can load everyone)" : ""}.</p>
-      ${isStaff() ? '<p><button id="all-files">Show all</button></p>' : ""}
-      <table>
-        <thead><tr><th>File</th><th></th></tr></thead>
-        <tbody>${rows || '<tr><td>Empty. Drop something first.</td></tr>'}</tbody>
-      </table>
-      <div id="link-panel"></div>
+      <p class="lede">${
+        state.libraryShowAll
+          ? "Staff view: every file on this origin."
+          : "Only files you uploaded. Open Links to mint or revoke gates."
+      }</p>
+      <p class="filter-row">
+        <input id="library-q" type="search" placeholder="Filter by name or type" value="${escapeHtml(state.libraryQuery)}">
+        ${
+          isStaff()
+            ? `<button type="button" id="all-files" class="${state.libraryShowAll ? "on" : ""}">${state.libraryShowAll ? "Everyone" : "Mine"}</button>`
+            : ""
+        }
+      </p>
+      ${body}
+      ${state.openFileId ? linkPanelHtml(state.openFileId, state.fileLinks) : `<div id="link-panel"></div>`}
     </section>
   `;
 }
@@ -282,19 +424,29 @@ function peopleView() {
             <p class="lede">Superusers cannot edit god-mode accounts. Quotas do not apply.</p>
           </article>`;
       }
+      const self = u.id === state.me.id;
       return `
-        <article class="person">
+        <article class="person ${u.is_active ? "" : "disabled-account"}">
           <form class="stack user-edit" data-id="${u.id}">
             <div class="person-head">
               <div>
-                <p class="kicker">${escapeHtml(u.role)}</p>
+                <p class="kicker">${escapeHtml(u.role)}${self ? " · you" : ""}</p>
                 <h2>${escapeHtml(u.username)}</h2>
               </div>
-              <label class="toggle">
+              ${
+                self
+                  ? `<span class="pill open">signed in</span>`
+                  : `<label class="toggle">
                 <input type="checkbox" name="is_active" ${u.is_active ? "checked" : ""}>
                 ${u.is_active ? "active" : "disabled"}
-              </label>
+              </label>`
+              }
             </div>
+            ${
+              u.is_active
+                ? ""
+                : `<p class="lede">Disabled: cannot sign in or upload. Files and public links stay.</p>`
+            }
             <p>${fmtBytes(u.uploaded_bytes)} of ${fmtBytes(u.upload_quota_bytes)} · ${u.upload_count}${u.upload_quota_count != null ? " / " + u.upload_quota_count : ""} files</p>
             <div class="meter ${qclass}"><span style="width:${pct}%"></span></div>
             <label><span>Quota (MB, empty = unlimited)</span>
@@ -311,6 +463,7 @@ function peopleView() {
             <label><span>MIME allowlist (Enter to add)</span>
               ${chipField("allowed_mime_types", u.allowed_mime_types || "", "image/*")}
             </label>
+            ${self ? `<input type="hidden" name="is_active" value="on">` : ""}
             <div class="row-actions">
               <button class="gold" type="submit">Save access</button>
               <button type="button" data-reset="${u.id}">Reset usage</button>
@@ -323,7 +476,7 @@ function peopleView() {
     <section>
       <p class="kicker">access</p>
       <h1>People</h1>
-      <p class="lede">Each uploader gets a byte cap, a file cap, and MIME chips. Empty MIME inherits the global list. Saving is immediate.</p>
+      <p class="lede">Byte cap, file cap, MIME chips. Accounts are never deleted — uncheck active to disable. Their files and links remain.</p>
       <p class="filter-row">
         <input id="people-q" type="search" placeholder="Filter by name or role" value="${escapeHtml(state.peopleQuery)}">
       </p>
@@ -465,7 +618,20 @@ async function render() {
   if (path.startsWith("/people")) state.view = "people";
   if (path.startsWith("/invites")) state.view = "invites";
 
-  if (state.view === "library") state.files = await api("/api/files");
+  if (state.view === "library") {
+    try {
+      const path = state.libraryShowAll ? "/api/files?all=1" : "/api/files";
+      state.files = await api(path);
+      state.libraryError = "";
+      if (state.openFileId) {
+        state.fileLinks = await api(`/api/files/${state.openFileId}/links`);
+      }
+    } catch (err) {
+      state.libraryError = err.message || "Could not load library";
+      state.files = [];
+      state.fileLinks = [];
+    }
+  }
   if (state.view === "people" && isStaff()) state.users = await api("/api/admin/users");
   if (state.view === "invites" && isStaff()) state.invites = await api("/api/admin/invites");
 
@@ -523,7 +689,11 @@ document.addEventListener("submit", async (e) => {
       await api(`/api/admin/users/${form.dataset.id}`, {
         method: "PATCH",
         json: {
-          is_active: form.querySelector('[name="is_active"]')?.checked ?? true,
+          is_active: (() => {
+            const el = form.querySelector('[name="is_active"]');
+            if (el && el.type === "checkbox") return el.checked;
+            return true;
+          })(),
           upload_quota_bytes: mbToBytes(raw.quota_mb),
           upload_quota_count: raw.upload_quota_count ? Number(raw.upload_quota_count) : null,
           allowed_mime_types: raw.allowed_mime_types || null,
@@ -607,35 +777,50 @@ document.addEventListener("click", async (e) => {
     await render();
   }
   if (t.dataset.del) {
-    await api(`/api/files/${t.dataset.del}`, { method: "DELETE" });
+    const id = Number(t.dataset.del);
+    if (state.pendingDelete !== id) {
+      state.pendingDelete = id;
+      const main = document.querySelector("main.view");
+      if (main) main.innerHTML = libraryView();
+      return;
+    }
+    if (id === state.openFileId) state.openFileId = null;
+    state.pendingDelete = null;
+    await api(`/api/files/${id}`, { method: "DELETE" });
     await render();
   }
   if (t.id === "all-files") {
-    state.files = await api("/api/files?all=1");
-    document.getElementById("app").innerHTML = shell(libraryView());
+    state.libraryShowAll = !state.libraryShowAll;
+    state.openFileId = null;
+    await render();
+  }
+  if (t.dataset.dropTtl !== undefined) {
+    e.preventDefault();
+    state.dropTtl = t.dataset.dropTtl;
+    const hidden = document.querySelector('#upload-opts [name="ttl"]');
+    if (hidden) hidden.value = state.dropTtl;
+    t.closest(".quota-row")
+      ?.querySelectorAll("[data-drop-ttl]")
+      .forEach((b) => b.classList.toggle("on", b === t));
+  }
+  if (t.dataset.presetMax !== undefined) {
+    e.preventDefault();
+    const input = t.closest("form")?.querySelector('[name="max_downloads"]');
+    if (input) input.value = t.dataset.presetMax;
+  }
+  if (t.dataset.linkTtl !== undefined) {
+    e.preventDefault();
+    const hidden = t.closest("form")?.querySelector('[name="ttl"]');
+    if (hidden) hidden.value = t.dataset.linkTtl;
+    t.closest(".quota-row")
+      ?.querySelectorAll("[data-link-ttl]")
+      .forEach((b) => b.classList.toggle("on", b === t));
   }
   if (t.dataset.links) {
-    const links = await api(`/api/files/${t.dataset.links}/links`);
-    const panel = document.getElementById("link-panel");
-    if (panel) {
-      panel.innerHTML = `
-        <form id="new-link" class="stack" data-file="${t.dataset.links}" style="margin-top:1rem">
-          <p class="kicker">new link</p>
-          <label><span>Expires ISO</span><input name="expires_at" type="datetime-local"></label>
-          <label><span>Max downloads</span><input name="max_downloads" type="number" min="1"></label>
-          <label><span>Password</span><input name="link_password" type="password"></label>
-          <button type="submit">Create link</button>
-        </form>
-        <table>${links
-          .map(
-            (l) => `<tr>
-            <td><a href="/d/${l.token}">/d/${l.token}</a> ${l.has_password ? "· password" : ""} · ${l.download_count}${l.max_downloads != null ? "/" + l.max_downloads : ""}</td>
-            <td>${l.is_active ? `<button class="danger" data-revlink="${l.id}">Revoke</button>` : "revoked"}</td>
-          </tr>`
-          )
-          .join("")}</table>
-      `;
-    }
+    state.openFileId = Number(t.dataset.links);
+    state.view = "library";
+    history.pushState({}, "", "/library");
+    await render();
   }
   if (t.dataset.revlink) {
     await api(`/api/links/${t.dataset.revlink}/revoke`, { method: "POST" });
@@ -646,11 +831,28 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("change", async (e) => {
   const input = e.target;
   if (!(input instanceof HTMLInputElement) || input.id !== "file" || !input.files?.[0]) return;
+  const file = input.files[0];
+  const me = state.me;
+  if (!mimeOk(file.type, file.name)) {
+    state.notice = "That type is not on your allowlist.";
+    await render();
+    return;
+  }
+  if (me.upload_quota_bytes != null && me.uploaded_bytes + file.size > me.upload_quota_bytes) {
+    state.notice = "This file would exceed your byte quota.";
+    await render();
+    return;
+  }
+  if (me.upload_quota_count != null && me.upload_count >= me.upload_quota_count) {
+    state.notice = "File-count quota is already used.";
+    await render();
+    return;
+  }
   const opts = document.getElementById("upload-opts");
   const fd = new FormData(opts);
   const body = new FormData();
-  body.append("file", input.files[0]);
-  const ttl = fd.get("ttl");
+  body.append("file", file);
+  const ttl = fd.get("ttl") ?? state.dropTtl;
   if (ttl) {
     const when = new Date(Date.now() + Number(ttl) * 1000).toISOString();
     body.append("expires_at", when);
@@ -659,7 +861,14 @@ document.addEventListener("change", async (e) => {
   if (fd.get("link_password")) body.append("link_password", fd.get("link_password"));
   try {
     const result = await api("/api/files", { method: "POST", body });
-    state.notice = `Ready: ${result.download_link.download_url}`;
+    state.lastLink = {
+      token: result.download_link.token,
+      has_password: result.download_link.has_password,
+      max_downloads: result.download_link.max_downloads,
+      filename: result.file.filename,
+      file_id: result.file.id,
+    };
+    state.notice = "Link minted. Copy the gate path on the right.";
     state.me = await api("/api/auth/me");
   } catch (err) {
     state.notice = err.message;
@@ -672,14 +881,16 @@ document.addEventListener("submit", async (e) => {
   if (!(form instanceof HTMLFormElement) || form.id !== "new-link") return;
   e.preventDefault();
   const raw = Object.fromEntries(new FormData(form));
+  const ttl = raw.ttl;
   await api(`/api/files/${form.dataset.file}/links`, {
     method: "POST",
     json: {
-      expires_at: raw.expires_at ? new Date(raw.expires_at).toISOString() : null,
+      expires_at: ttl ? new Date(Date.now() + Number(ttl) * 1000).toISOString() : null,
       max_downloads: raw.max_downloads ? Number(raw.max_downloads) : null,
       link_password: raw.link_password || null,
     },
   });
+  state.openFileId = Number(form.dataset.file);
   await render();
 });
 
@@ -726,14 +937,29 @@ document.addEventListener("keydown", (e) => {
 
 document.addEventListener("input", (e) => {
   const el = e.target;
-  if (!(el instanceof HTMLInputElement) || el.id !== "people-q") return;
-  state.peopleQuery = el.value;
-  const grid = document.querySelector(".person-grid");
-  if (!grid) return;
-  const wrap = document.createElement("div");
-  wrap.innerHTML = peopleView();
-  const next = wrap.querySelector(".person-grid");
-  if (next) grid.replaceWith(next);
+  if (!(el instanceof HTMLInputElement)) return;
+  if (el.id === "people-q") {
+    state.peopleQuery = el.value;
+    const grid = document.querySelector(".person-grid");
+    if (!grid) return;
+    const wrap = document.createElement("div");
+    wrap.innerHTML = peopleView();
+    const next = wrap.querySelector(".person-grid");
+    if (next) grid.replaceWith(next);
+  }
+  if (el.id === "library-q") {
+    state.libraryQuery = el.value;
+    const main = document.querySelector("main.view");
+    if (main) {
+      const keep = el.selectionStart;
+      main.innerHTML = libraryView();
+      const again = document.getElementById("library-q");
+      if (again) {
+        again.focus();
+        again.setSelectionRange(keep, keep);
+      }
+    }
+  }
 });
 
 window.addEventListener("popstate", () => render());

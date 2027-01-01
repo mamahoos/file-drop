@@ -94,3 +94,84 @@ def test_link_password(client: TestClient, auth_headers: dict[str, str]) -> None
     ok = client.post(f"/files/{token}", data={"password": "s3cret12"})
     assert ok.status_code == 200
     assert ok.content == b"hid"
+
+
+def test_extra_link_and_revoke(client: TestClient, auth_headers: dict[str, str]) -> None:
+    import io
+    from datetime import UTC, datetime, timedelta
+
+    up = client.post(
+        "/api/files",
+        headers=auth_headers,
+        files={"file": ("extra.txt", io.BytesIO(b"two"), "text/plain")},
+    )
+    assert up.status_code == 200, up.text
+    file_id = up.json()["file"]["id"]
+    minted = client.post(
+        f"/api/files/{file_id}/links",
+        headers=auth_headers,
+        json={
+            "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+            "max_downloads": 2,
+            "link_password": None,
+        },
+    )
+    assert minted.status_code == 200, minted.text
+    token = minted.json()["token"]
+    assert minted.json()["has_password"] is False
+    listed = client.get(f"/api/files/{file_id}/links", headers=auth_headers)
+    assert listed.status_code == 200
+    assert any(item["token"] == token for item in listed.json())
+    got = client.get(f"/files/{token}")
+    assert got.status_code == 200
+    assert got.content == b"two"
+    link_id = minted.json()["id"]
+    revoked = client.post(f"/api/links/{link_id}/revoke", headers=auth_headers)
+    assert revoked.status_code == 204
+    gone = client.get(f"/files/{token}")
+    assert gone.status_code == 404
+
+
+def test_unlock_gate_and_cache_headers(client: TestClient, auth_headers: dict[str, str]) -> None:
+    import io
+
+    open_up = client.post(
+        "/api/files",
+        headers=auth_headers,
+        files={"file": ("open.txt", io.BytesIO(b"cdn"), "text/plain")},
+    )
+    assert open_up.status_code == 200, open_up.text
+    open_token = open_up.json()["download_link"]["token"]
+    gate = client.get(f"/d/{open_token}")
+    assert gate.status_code == 200
+    assert "text/html" in gate.headers.get("content-type", "")
+    assert "Unlock" in gate.text or "Ready" in gate.text
+    assert "no-store" in gate.headers.get("cache-control", "")
+    body = client.get(f"/files/{open_token}")
+    assert body.status_code == 200
+    assert "s-maxage=300" in body.headers.get("cache-control", "")
+    assert body.headers.get("accept-ranges") == "bytes"
+
+    capped = client.post(
+        "/api/files",
+        headers=auth_headers,
+        data={"max_downloads": "2", "link_password": "s3cret12"},
+        files={"file": ("cap.txt", io.BytesIO(b"cap"), "text/plain")},
+    )
+    assert capped.status_code == 200, capped.text
+    cap_token = capped.json()["download_link"]["token"]
+    locked = client.get(f"/d/{cap_token}")
+    assert locked.status_code == 200
+    assert "Unlock file" in locked.text
+    assert "no-store" in locked.headers.get("cache-control", "")
+    fetched = client.post(
+        f"/files/{cap_token}",
+        data={"password": "s3cret12"},
+        headers={"Accept": "application/octet-stream"},
+    )
+    assert fetched.status_code == 200
+    assert "no-store" in fetched.headers.get("cache-control", "")
+
+    missing = client.get("/d/not-a-real-token", headers={"Accept": "text/html"})
+    assert missing.status_code == 404
+    assert "Link not found" in missing.text

@@ -48,6 +48,11 @@ async def update_user(
         )
     if data.role == UserRole.DEVELOPER and current_user.role != UserRole.DEVELOPER:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot grant developer")
+    if data.is_active is False and user.id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot disable your own account",
+        )
     payload = data.model_dump(exclude_unset=True)
     password = payload.pop("password", None)
     reset_usage = payload.pop("reset_usage", False)

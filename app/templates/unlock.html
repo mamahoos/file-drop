@@ -3,27 +3,48 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Unlock file</title>
+    <meta name="robots" content="noindex">
+    <title>{% if filename %}{{ filename }}{% else %}Download gate{% endif %}</title>
     <link rel="stylesheet" href="/static/css/theme.css">
 </head>
 <body>
     <div class="scan" aria-hidden="true"></div>
     <main class="gate">
         <p class="kicker">download gate</p>
+        {% if status == 'missing' %}
+        <h1>Link not found</h1>
+        <p class="lede">This token is not in the catalog. It was never minted, or the path is wrong.</p>
+        {% elif status == 'revoked' %}
+        <h1>Link revoked</h1>
+        <p class="lede">{% if filename %}<strong>{{ filename }}</strong> is still stored.{% else %}The file is still stored.{% endif %} The owner turned this gate off. Ask them for a new path.</p>
+        <span class="pill revoked">revoked</span>
+        {% elif status == 'expired' %}
+        <h1>Link expired</h1>
+        <p class="lede">{% if filename %}<strong>{{ filename }}</strong> — {% endif %}the clock on this token ran out.</p>
+        <span class="pill expired">expired</span>
+        {% elif status == 'exhausted' %}
+        <h1>Download limit reached</h1>
+        <p class="lede">{% if filename %}<strong>{{ filename }}</strong> — {% endif %}this gate allowed a fixed number of fetches.</p>
+        <span class="pill expired">exhausted</span>
+        {% elif needs_password %}
         <h1>Unlock file</h1>
-        {% if needs_password %}
-        <p class="lede">This link is passworded. Nothing is stored in the browser.</p>
+        {% if filename %}<p class="filename">{{ filename }}</p>{% endif %}
+        <p class="hint">{{ size_label }}{% if remaining is not none %} · {{ remaining }} download{{ 's' if remaining != 1 else '' }} left{% endif %}</p>
+        <p class="lede">Password is checked on the origin. This page is not cached. Nothing is stored in the browser.</p>
         <form class="stack" method="post" action="/files/{{ token }}">
             <label>
                 <span>Password</span>
-                <input type="password" name="password" required autocomplete="off">
+                <input type="password" name="password" required autocomplete="off" autofocus>
             </label>
             {% if error %}<p class="error">{{ error }}</p>{% endif %}
-            <button type="submit">Download</button>
+            <button class="gold" type="submit">Download</button>
         </form>
         {% else %}
-        <p class="lede">Ready. This origin sits behind a CDN; the file is fetched as an attachment.</p>
-        <a class="btn" href="/files/{{ token }}">Download</a>
+        <h1>Ready to fetch</h1>
+        {% if filename %}<p class="filename">{{ filename }}</p>{% endif %}
+        <p class="hint">{{ size_label }}{% if remaining is not none %} · {{ remaining }} download{{ 's' if remaining != 1 else '' }} left{% endif %}</p>
+        <p class="lede">Attachment from this origin. Short CDN cache only when the link has no password and no download cap.</p>
+        <a class="btn gold" href="/files/{{ token }}">Download</a>
         {% endif %}
     </main>
 </body>

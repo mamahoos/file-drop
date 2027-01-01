@@ -94,3 +94,54 @@ def test_superuser_cannot_patch_developer(client: TestClient, auth_headers: dict
         json={"password": "hijacked1", "role": "user"},
     )
     assert resp.status_code == 403
+
+
+def test_disable_blocks_login_keeps_download(
+    client: TestClient, auth_headers: dict[str, str], user_headers: dict[str, str]
+) -> None:
+    import io
+
+    me = client.get("/api/auth/me", headers=user_headers)
+    assert me.status_code == 200
+    user_id = me.json()["id"]
+    username = me.json()["username"]
+
+    up = client.post(
+        "/api/files",
+        headers=user_headers,
+        files={"file": ("keep.txt", io.BytesIO(b"stay"), "text/plain")},
+    )
+    assert up.status_code == 200, up.text
+    token = up.json()["download_link"]["token"]
+
+    off = client.patch(
+        f"/api/admin/users/{user_id}",
+        headers=auth_headers,
+        json={"is_active": False},
+    )
+    assert off.status_code == 200
+    assert off.json()["is_active"] is False
+
+    login = client.post(
+        "/api/auth/login", json={"username": username, "password": "testpass123"}
+    )
+    assert login.status_code == 401
+
+    denied = client.post(
+        "/api/files",
+        headers=user_headers,
+        files={"file": ("no.txt", io.BytesIO(b"no"), "text/plain")},
+    )
+    assert denied.status_code == 403
+
+    dl = client.get(f"/files/{token}")
+    assert dl.status_code == 200
+    assert dl.content == b"stay"
+
+    admin_me = client.get("/api/auth/me", headers=auth_headers).json()
+    self_off = client.patch(
+        f"/api/admin/users/{admin_me['id']}",
+        headers=auth_headers,
+        json={"is_active": False},
+    )
+    assert self_off.status_code == 400

@@ -50,6 +50,7 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 - Invite accept (`/invite/{token}`): username, password, show remaining quota/MIME of the invite **before** submit.
 - Admin **Invites**: create invite with role, quotas, MIME chips, expiry; copy relative invite URL; revoke unused; show used-by.
 - Admin **People**: list, disable, edit quotas/MIME, reset usage. Never show password hashes.
+- **No account deletion.** Disable only. Files and download links stay. Disabled users cannot log in or upload; existing public links keep working. You cannot disable yourself.
 
 ## Quotas — UI required
 
@@ -67,7 +68,7 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 
 - `GET /api/files` returns the caller's files; staff can pass `?all=1`.
 - Delete and link management 404 for others' files (no existence leak).
-- Library is a dense terminal table on desktop, stacked cards on small screens.
+- Library is a card grid (one column on phone, two on desktop), with filter, empty/error states, two-step delete, and a Links panel on the selected file.
 
 ## Download links — UI required
 
@@ -77,9 +78,10 @@ Each file has a **Links** panel (not a toast with a raw URL only):
 - Max downloads
 - Optional password (create-only; never re-display)
 - Active / revoke
-- Copy button; passworded public page is a dedicated unlock screen (`/d/{token}`)
+- Copy button (path `/d/{token}` on the current origin); passworded public page is a dedicated unlock screen (`/d/{token}`)
+- Drop mints the first link with 1h / 1d / 7d / never, max-download presets, optional write-once password; extra links from Library → Links
 
-Public download: no auth cookies. Password POST is form or JSON. CDN: `private, no-store` if passworded; `public, max-age=300, s-maxage=3600` if open token.
+Public download: no auth cookies. Password POST is form or JSON. Gate HTML (`/d/{token}`) is `private, no-store` and shows expired/revoked/exhausted instead of a JSON 404. File bytes: `private, no-store` when passworded **or** `max_downloads` is set (so the counter stays honest); otherwise `public, max-age=60, s-maxage=300` plus `Accept-Ranges: bytes` for the CDN.
 
 ## Storage
 

@@ -112,17 +112,76 @@ async def revoke_link(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
 
+def _size_label(n: int | None) -> str:
+    if n is None:
+        return "—"
+    if n < 1024:
+        return f"{n} B"
+    if n < 1048576:
+        return f"{n / 1024:.1f} KB"
+    if n < 1073741824:
+        return f"{n / 1048576:.1f} MB"
+    return f"{n / 1073741824:.2f} GB"
+
+
+def _wants_html(request: Request) -> bool:
+    accept = request.headers.get("accept", "")
+    return "text/html" in accept
+
+
+def _gate_context(service: FileService, link, token: str, error: str | None = None) -> dict:
+    status = service.link_status(link) if link is not None else "missing"
+    remaining = None
+    if link is not None and link.max_downloads is not None:
+        remaining = max(0, link.max_downloads - link.download_count)
+    file = link.file if link is not None else None
+    return {
+        "token": token,
+        "needs_password": bool(link and link.link_password_hash),
+        "error": error,
+        "status": status,
+        "filename": file.filename if file else None,
+        "size_label": _size_label(file.size_bytes if file else None),
+        "remaining": remaining,
+        "expires_at": link.expires_at.isoformat() if link and link.expires_at else None,
+    }
+
+
+def _gate_response(request: Request, context: dict, status_code: int = 200):
+    response = templates.TemplateResponse(
+        request, "unlock.html", context, status_code=status_code
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["CDN-Cache-Control"] = "no-store"
+    return response
+
+
+def _download_cache_headers(link) -> dict[str, str]:
+    if link.link_password_hash or link.max_downloads is not None:
+        cache = "private, no-store"
+        cdn = "no-store"
+    else:
+        cache = "public, max-age=60, s-maxage=300, stale-while-revalidate=60"
+        cdn = "max-age=300"
+    return {
+        "Cache-Control": cache,
+        "CDN-Cache-Control": cdn,
+        "Surrogate-Control": cdn,
+        "X-Content-Type-Options": "nosniff",
+        "Accept-Ranges": "bytes",
+        "Cross-Origin-Resource-Policy": "cross-origin",
+    }
+
+
 @router.get("/d/{token}", response_class=HTMLResponse)
 async def download_gate(token: str, request: Request, db: AsyncSession = Depends(get_db)):
     service = FileService(db)
     link = await service.inspect_link(token)
-    if link is None or service.link_status(link) != "ok":
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found or link expired")
-    return templates.TemplateResponse(
-        request,
-        "unlock.html",
-        {"token": token, "needs_password": bool(link.link_password_hash)},
-    )
+    if link is None:
+        return _gate_response(request, _gate_context(service, None, token), status_code=404)
+    if service.link_status(link) != "ok":
+        return _gate_response(request, _gate_context(service, link, token), status_code=410)
+    return _gate_response(request, _gate_context(service, link, token))
 
 
 @router.get("/files/{token}")
@@ -136,6 +195,9 @@ async def download_file(
     service = FileService(db)
     link = await service.inspect_link(token)
     if link is None or service.link_status(link) != "ok":
+        if _wants_html(request):
+            code = 404 if link is None else 410
+            return _gate_response(request, _gate_context(service, link, token), status_code=code)
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found or link expired")
 
     if request.method == "POST":
@@ -143,15 +205,15 @@ async def download_file(
         password = str(form.get("password") or "") or password
 
     if not service.password_ok(link, password):
-        if request.headers.get("accept", "").find("text/html") >= 0:
-            return templates.TemplateResponse(
+        if _wants_html(request):
+            return _gate_response(
                 request,
-                "unlock.html",
-                {
-                    "token": token,
-                    "needs_password": True,
-                    "error": "Wrong password" if password else None,
-                },
+                _gate_context(
+                    service,
+                    link,
+                    token,
+                    error="Wrong password" if password else None,
+                ),
                 status_code=401,
             )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Password required")
@@ -160,8 +222,10 @@ async def download_file(
     filename = link.file.filename
     mime = link.file.mime_type or "application/octet-stream"
     disposition = f"attachment; filename*=UTF-8''{quote(filename)}"
-    cache = "private, no-store" if link.link_password_hash else "public, max-age=300, s-maxage=3600"
-    headers = {"Content-Disposition": disposition, "Cache-Control": cache, "X-Content-Type-Options": "nosniff"}
+    headers = {
+        "Content-Disposition": disposition,
+        **_download_cache_headers(link),
+    }
 
     local = service.storage.open_path(link.file.storage_path)
     if local is not None:
