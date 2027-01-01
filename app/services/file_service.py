@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import AppConfig, StorageConfig
+from app.config import StorageConfig
 from app.core.limits import LIST_CAP
 from app.core.security import get_password_hash, verify_password
 from app.database.models.file import DownloadLink, File

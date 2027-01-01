@@ -2,12 +2,18 @@
 #  FILE AND DOWNLOAD LINK MODELS
 # ==========================================
 
+from __future__ import annotations
+
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.database.models.user import User
 
 
 class File(Base, TimestampMixin):

@@ -2,8 +2,6 @@
 #  TESTS: PYDANTIC SCHEMAS
 # ==========================================
 
-import pytest
-from pydantic import ValidationError
 
 from app.database.models.user import UserRole
 from app.schemas.user import LoginRequest, UserCreate, UserResponse
