@@ -1,12 +1,12 @@
-name: test
+name: CI
 
 on:
   pull_request:
   push:
-    branches: [main, "cursor/**"]
+    branches: [main]
 
 jobs:
-  pytest:
+  quality:
     runs-on: ubuntu-latest
     env:
       TESTING: "1"
@@ -25,5 +25,9 @@ jobs:
           poetry lock
       - name: Install dependencies
         run: poetry install --with dev --no-interaction --no-ansi
+      - name: Lint
+        run: poetry run ruff check app tests
+      - name: Format
+        run: poetry run ruff format --check app tests
       - name: Pytest
         run: poetry run pytest -q
