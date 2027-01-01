@@ -9,7 +9,7 @@ FROM python:3.13 AS builder
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir --break-system-packages poetry
+RUN pip install --no-cache-dir --break-system-packages "poetry==2.5.3"
 
 COPY pyproject.toml poetry.lock ./
 RUN poetry config virtualenvs.create false && \
@@ -42,6 +42,8 @@ USER appuser
 
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app
+LABEL org.opencontainers.image.source="https://github.com/mamahoos/file-drop"
+LABEL org.opencontainers.image.title="file-drop"
 
 EXPOSE 8000
 

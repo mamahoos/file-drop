@@ -31,4 +31,4 @@ poetry install --with dev
 poetry run poe test
 ```
 
-CI on every PR: ruff, pytest, lockfile pip-audit.
+CI on every PR: ruff, pytest, lockfile pip-audit, production image build. Push to `main` publishes `ghcr.io/mamahoos/file-drop` and cuts a GitHub Release when the version in `pyproject.toml` is new.
