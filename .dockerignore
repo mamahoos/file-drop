@@ -3,6 +3,10 @@ __pycache__
 *.pyc
 .venv
 .env
+.env.*
+uploads
+logs
+graphify-out
 *.md
 tests
 .pytest_cache
