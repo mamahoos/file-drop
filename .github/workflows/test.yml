@@ -19,10 +19,10 @@ jobs:
           python-version: "3.13"
       - name: Install Poetry
         run: pip install poetry
-      - name: Point the Runflare source at PyPI on GitHub-hosted runners
+      - name: Point lockfile indexes at PyPI on GitHub-hosted runners
         run: |
-          sed -i 's|https://mirror-pypi.runflare.com/simple|https://pypi.org/simple|' pyproject.toml
-          poetry lock --no-update
+          sed -i 's|https://mirror-pypi.runflare.com/simple|https://pypi.org/simple|g' pyproject.toml poetry.lock
+          poetry lock
       - name: Install dependencies
         run: poetry install --with dev --no-interaction --no-ansi
       - name: Pytest
