@@ -1,7 +1,7 @@
 [project]
 name = "fast-upload-service"
 version = "0.1.0"
-description = "High-performance file upload/download service with Admin Panel"
+description = "Invite-only file host with quotas, MIME sniff, and expiring download links."
 authors = [
     {name = "mamahoos",email = "m.h.kkouhkan@gmail.com"}
 ]

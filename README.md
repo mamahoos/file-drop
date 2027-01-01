@@ -1,30 +1,8 @@
-# Fast Upload Service
+# File drop
 
-Invite-only file transfer with quotas, MIME allowlists, signed-style download links, and a Ghostty-green UI. Storage is Garage (S3). Postgres and Traefik come from the existing `infra-*` stacks.
+Invite-only file host. Quotas, magic-byte MIME, own-files isolation, and download links with TTL, password, and max downloads. Storage is Garage (S3). Postgres and Traefik stay in the existing `infra-*` stacks.
 
-See [SPEC.md](SPEC.md) for product rules. Do not commit real hostnames or secrets.
-
-## Stack
-
-```
-compose.infra.yml   Redis + Garage (this repo)
-compose.yaml        FastAPI app → infra_db_net + infra_proxy_net
-infra-postgres      existing, internal network
-infra-traefik       existing, origin HTTP (TLS in front / CDN)
-```
-
-## Production
-
-1. Copy `.env.example` to `.env` on the server. Set `TRAEFIK_HOST`, `BASE_URL`, Postgres role, Garage keys, `SECRET_KEY`, bootstrap admin.
-2. Replace the placeholder hex values in `infra/garage/garage.toml`.
-3. Create the app database: `./scripts/bootstrap-db.sh`
-4. Bring the stack up:
-
-```bash
-docker compose -f compose.infra.yml -f compose.yaml up -d --build
-```
-
-First empty database creates the developer from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_PASSWORD`. After that, mint invites in the UI.
+[SPEC.md](SPEC.md) is the contract. Hostnames and secrets stay in env, not git.
 
 ## Laptop
 
@@ -33,15 +11,24 @@ cp .env.example .env
 docker compose -f compose.infra.yml -f compose.yaml -f compose.dev.yaml up -d --build
 ```
 
-`compose.dev.yaml` adds a local Postgres and publishes `:8000`.
+App on `:8000`. First empty database creates the developer from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_PASSWORD`.
+
+## Production
+
+Copy `.env.example` → `.env`. Set `TRAEFIK_HOST`, `BASE_URL`, Postgres, Garage keys, `SECRET_KEY`, bootstrap admin. Replace placeholder hex in `infra/garage/garage.toml`. Placeholders fail closed at boot.
+
+```bash
+./scripts/bootstrap-db.sh
+docker compose -f compose.infra.yml -f compose.yaml up -d --build
+```
+
+Then mint invites in the UI. No open register.
 
 ## Tests
 
 ```bash
 poetry install --with dev
-poetry run ruff check app tests
-poetry run ruff format --check app tests
 poetry run poe test
 ```
 
-GitHub Actions (`CI`) runs the same gates on every pull request and on `main`.
+CI on every PR: ruff, pytest, lockfile pip-audit.
