@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api } from "./client";
+import { api, apiList } from "./client";
 import { clearSession, setSessionToken } from "./session";
 
 describe("api client", () => {
@@ -51,5 +51,25 @@ describe("api client", () => {
 
     const headers = new Headers(fetchMock.mock.calls[0]?.[1].headers);
     expect(headers.has("Authorization")).toBe(false);
+  });
+
+  it("reads X-Total-Count from list responses", async () => {
+    vi.stubGlobal("sessionStorage", {
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    });
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ "X-Total-Count": "12" }),
+      json: async () => [{ id: 1 }],
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(apiList("/api/files")).resolves.toEqual({
+      items: [{ id: 1 }],
+      total: 12,
+    });
   });
 });

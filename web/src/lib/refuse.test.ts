@@ -3,6 +3,7 @@ import type { Me } from "@/api/types";
 import { refuseReason } from "./refuse";
 
 const user: Me = {
+  id: 1,
   username: "sam",
   role: "user",
   allow_uploads: true,
