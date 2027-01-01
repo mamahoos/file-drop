@@ -33,3 +33,24 @@ export function meterRatio(
   }
   return Math.min(1, Math.max(0, value / cap));
 }
+
+export type MeterTone = "ok" | "warn" | "danger";
+
+export function meterTone(
+  ratio: number | null | undefined,
+  blocked = false,
+): MeterTone {
+  if (blocked) {
+    return "danger";
+  }
+  if (ratio == null || !Number.isFinite(ratio)) {
+    return "ok";
+  }
+  if (ratio >= 1) {
+    return "danger";
+  }
+  if (ratio >= 0.8) {
+    return "warn";
+  }
+  return "ok";
+}

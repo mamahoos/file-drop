@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asciiBar, meterRatio } from "./ascii-meter";
+import { asciiBar, meterRatio, meterTone } from "./ascii-meter";
 
 describe("asciiBar", () => {
   it("fills empty, half, and full cells", () => {
@@ -24,5 +24,14 @@ describe("meterRatio", () => {
   it("computes used over cap", () => {
     expect(meterRatio(25, 100)).toBe(0.25);
     expect(meterRatio(200, 100)).toBe(1);
+  });
+});
+
+describe("meterTone", () => {
+  it("is gold above 80 percent and red when blocked or full", () => {
+    expect(meterTone(0.5)).toBe("ok");
+    expect(meterTone(0.8)).toBe("warn");
+    expect(meterTone(1)).toBe("danger");
+    expect(meterTone(0.1, true)).toBe("danger");
   });
 });

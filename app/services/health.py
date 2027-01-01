@@ -4,6 +4,7 @@ import asyncio
 import time
 
 from app.core.redis_client import get_redis
+from app.services.garage_admin import fetch_disk
 from app.services.storage import get_storage
 
 
@@ -34,6 +35,10 @@ async def _storage_probe() -> dict:
 
 async def snapshot() -> dict:
     redis_info, storage_info = await asyncio.gather(_redis_probe(), _storage_probe())
+    disk = await asyncio.to_thread(fetch_disk)
+    if isinstance(disk, dict) and disk.get("ok"):
+        storage_info["used_bytes"] = disk["used_bytes"]
+        storage_info["assigned_bytes"] = disk["assigned_bytes"]
     ok = bool(redis_info.get("ok") and storage_info.get("ok"))
     return {
         "status": "ok" if ok else "degraded",

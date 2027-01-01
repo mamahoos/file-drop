@@ -9,7 +9,7 @@ import { AsciiMeter } from "@/components/meter/AsciiMeter";
 import { Button } from "@/components/ui/button";
 import { reduceDrop } from "@/fsm/drop";
 import { useMachine } from "@/fsm/use-machine";
-import { meterRatio } from "@/lib/ascii-meter";
+import { meterRatio, meterTone } from "@/lib/ascii-meter";
 import { fmtBytes, parseChips, relativeTime } from "@/lib/format";
 import { mimeShort } from "@/lib/mime";
 import { refuseReason } from "@/lib/refuse";
@@ -125,6 +125,7 @@ export function DropPage() {
           <AsciiMeter
             label="upload"
             ratio={known ? progress.pct / 100 : null}
+            tone={meterTone(known ? progress.pct / 100 : null)}
             indeterminate={!known || progress.pct === 0}
             detail={
               known
@@ -324,7 +325,12 @@ export function DropPage() {
         <section className="drop-card">
           <h2>Storage</h2>
           {quotaRatio != null ? (
-            <AsciiMeter label="quota" ratio={quotaRatio} detail={quota} />
+            <AsciiMeter
+              label="quota"
+              ratio={quotaRatio}
+              tone={meterTone(quotaRatio, me.allow_uploads === false)}
+              detail={quota}
+            />
           ) : (
             <p className="lede">{quota}</p>
           )}

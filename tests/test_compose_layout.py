@@ -19,6 +19,8 @@ def test_compose_includes_service_modules() -> None:
     garage = _read("compose/garage.yaml")
     assert "../.env" in app
     assert "context: .." in app
+    assert "GARAGE_ADMIN_URL" in app
+    assert "GARAGE_ADMIN_TOKEN" in app
     assert "../infra/garage/garage.toml" in garage
     assert "../infra/garage/init.py" in garage
     assert "python:3.13-alpine" in garage

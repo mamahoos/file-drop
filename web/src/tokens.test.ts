@@ -11,6 +11,8 @@ describe("hatch shell", () => {
     );
     expect(css).toContain("--ink: #070a08");
     expect(css).toContain("--patina: #4ade80");
+    expect(css).toContain("--gold: #d6b85a");
+    expect(css).toContain(".ascii-meter.is-warn");
     expect(css).toContain("--color-primary: var(--primary)");
     expect(css).toContain("Recursive");
     expect(css).toContain("hatch-caret");

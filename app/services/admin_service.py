@@ -2,6 +2,7 @@
 #  SERVICE LAYER: ADMIN PANEL
 # ==========================================
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, case, func, select
@@ -18,6 +19,7 @@ from app.core.limits import (
     LIST_CAP,
 )
 from app.core.redis_client import get_redis
+from app.services.garage_admin import fetch_disk
 from app.services.mime import normalize_mime_allowlist
 from app.services.series import fill_daily_series
 from app.database.models.audit_log import AuditLog
@@ -228,6 +230,11 @@ class AdminService:
             key = aware.astimezone(UTC).date().isoformat()
             files, total = by_day.get(key, (0, 0))
             by_day[key] = (files + 1, total + int(nbytes or 0))
+        garage_disk = await asyncio.to_thread(fetch_disk)
+        if isinstance(garage_disk, dict) and garage_disk.get("ok"):
+            usage["garage_used_bytes"] = garage_disk["used_bytes"]
+            usage["garage_assigned_bytes"] = garage_disk["assigned_bytes"]
+
         return {
             "total_files": total_files,
             "total_storage_bytes": total_bytes,

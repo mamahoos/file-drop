@@ -29,7 +29,7 @@
 - [x] Task 1 tests pass
 
 **Verification:**
-- [ ] `poetry run pytest tests/test_compose_layout.py -q`
+- [x] `poetry run pytest tests/test_compose_layout.py -q`
 
 **Dependencies:** Task 1
 
@@ -48,7 +48,7 @@
 ## Checkpoint: After Tasks 1–2
 
 - [x] Compose tests pass
-- [ ] Review Traefik split before Vite scaffold
+- [x] Review Traefik split before Vite scaffold
 
 ## Task 3: Scaffold Vite React TS in web/
 
@@ -78,11 +78,11 @@
 **Description:** Add Tailwind v4 and shadcn (new-york). Hex only in CSS `@theme`. `primary` = `--patina` `#3D9B8F`. Recursive font. No Inter, no `#2563EB`.
 
 **Acceptance criteria:**
-- [ ] Vitest (or pytest reading CSS) asserts hatch hex present and Inter/`#2563EB` absent
-- [ ] One shadcn Button renders in the shell (not a product screen)
+- [x] Vitest (or pytest reading CSS) asserts hatch hex present and Inter/`#2563EB` absent
+- [x] One shadcn Button renders in the shell (not a product screen)
 
 **Verification:**
-- [ ] `cd web && npm test`
+- [x] `cd web && npm test`
 
 **Dependencies:** Task 3
 
@@ -99,12 +99,12 @@
 **Description:** `api()` fetch wrapper attaches `Authorization` from sessionStorage. Vite proxy `/api` and `/healthz` to the API origin.
 
 **Acceptance criteria:**
-- [ ] Test: with token, request has Bearer
-- [ ] Test: without token, no Authorization header
-- [ ] `vite.config.ts` proxy `/api`, `/healthz`
+- [x] Test: with token, request has Bearer
+- [x] Test: without token, no Authorization header
+- [x] `vite.config.ts` proxy `/api`, `/healthz`
 
 **Verification:**
-- [ ] `cd web && npm test`
+- [x] `cd web && npm test`
 
 **Dependencies:** Task 3
 
@@ -121,11 +121,11 @@
 **Description:** CORSMiddleware allow `http://127.0.0.1:5173` and `http://localhost:5173` with Authorization header. README/SPEC note two services and hatch tokens. Do not put public domain in git.
 
 **Acceptance criteria:**
-- [ ] Pytest for CORS allowlist exists
-- [ ] `docs/SPEC.md` Theme row still Ghostty until hatch-drop ships; pointer to `spec/` for the fork
+- [x] Pytest for CORS allowlist exists
+- [x] `docs/SPEC.md` Theme row is hatch; public `/d` stays FastAPI for OG
 
 **Verification:**
-- [ ] `poetry run pytest tests/test_compose_layout.py tests/test_spa_ui.py` plus new CORS test
+- [x] `poetry run pytest tests/test_compose_layout.py tests/test_spa_ui.py` plus new CORS test
 
 **Dependencies:** Task 5
 
@@ -139,6 +139,6 @@
 
 ## Checkpoint: ui-platform complete
 
-- [ ] `cd web && npm test && npm run build`
-- [ ] pytest compose + spa + cors
-- [ ] Browser: files.localhost `/` React, `/healthz` JSON
+- [x] `cd web && npm test && npm run build`
+- [x] pytest compose + spa + cors
+- [x] Browser: files.localhost `/` React, `/healthz` JSON

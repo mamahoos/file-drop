@@ -162,6 +162,16 @@ export function PeoplePage({ onHub }: { onHub?: () => void }) {
         >
           CSV
         </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={() =>
+            void downloadAuthorized("/api/admin/users/export?format=json", "people.json")
+          }
+        >
+          JSON
+        </Button>
       </div>
       <p className="filter-row">
         <label className="sr-only" htmlFor="people-q">

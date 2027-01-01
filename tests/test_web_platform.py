@@ -20,6 +20,9 @@ def test_web_css_keeps_hatch_tokens_not_saas_blue() -> None:
     assert "justify-content: flex-end" not in css
     assert "justify-content: center" in css
     assert "align-items: center" in css
+    assert "--gold: #d6b85a" in css
+    assert ".ascii-meter.is-warn" in css
+    assert ".ascii-meter.is-danger" in css
 
 
 def test_web_invite_route_and_gate_proxy_exist() -> None:
@@ -39,6 +42,11 @@ def test_web_invite_route_and_gate_proxy_exist() -> None:
     people = (ROOT / "web/src/pages/PeoplePage.tsx").read_text()
     assert 'name="reset_usage"' in people
     assert 'reset_usage: data.get("reset_usage") === "on"' in people
+    assert "users/export?format=json" in people
+    ops = (ROOT / "web/src/pages/OpsPage.tsx").read_text()
+    assert "analytics/export?format=json" in ops
+    assert "garage disk" in ops
+    assert '"/d/:token"' not in app
 
 
 def test_web_dockerfile_builds_dist_into_static_web_server() -> None:
