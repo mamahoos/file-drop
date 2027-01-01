@@ -1,4 +1,14 @@
-from app.services.mime import effective_allowlist, mime_allowed, sniff_mime
+import pytest
+from pydantic import ValidationError
+
+from app.schemas.invite import InviteCreate
+from app.schemas.user import UserUpdate
+from app.services.mime import (
+    effective_allowlist,
+    mime_allowed,
+    normalize_mime_allowlist,
+    sniff_mime,
+)
 
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"rest"
@@ -46,3 +56,43 @@ def test_effective_allowlist_user_overrides_and_inherits() -> None:
     assert effective_allowlist("", "text/plain") == ["text/plain"]
     assert effective_allowlist("  ", None) == []
     assert effective_allowlist(None, None) == []
+
+
+def test_normalize_mime_allowlist_dedupes_and_lowercases() -> None:
+    assert (
+        normalize_mime_allowlist("image/png, IMAGE/PNG, text/plain")
+        == "image/png,text/plain"
+    )
+    assert normalize_mime_allowlist("") == ""
+    assert normalize_mime_allowlist("image/*") == "image/*"
+
+
+def test_normalize_mime_allowlist_rejects_unsafe_and_junk() -> None:
+    for raw in (
+        "not-a-mime",
+        "text/plain; charset=utf-8",
+        "application/octet-stream",
+        "text/html",
+        "application/javascript",
+        "image/svg+xml",
+        "application/*",
+        "*/*",
+        "../../../etc/passwd",
+        "image/png\ntext/plain",
+    ):
+        with pytest.raises(ValueError):
+            normalize_mime_allowlist(raw)
+
+
+def test_user_and_invite_mime_fields_normalize_or_reject() -> None:
+    assert UserUpdate(allowed_mime_types=" TEXT/PLAIN ").allowed_mime_types == (
+        "text/plain"
+    )
+    assert UserUpdate(allowed_mime_types="  ").allowed_mime_types is None
+    with pytest.raises(ValidationError):
+        UserUpdate(allowed_mime_types="text/html")
+    assert InviteCreate(allowed_mime_types="image/png").allowed_mime_types == (
+        "image/png"
+    )
+    with pytest.raises(ValidationError):
+        InviteCreate(allowed_mime_types="application/octet-stream")
