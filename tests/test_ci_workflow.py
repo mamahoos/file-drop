@@ -13,3 +13,12 @@ def test_ci_runs_quality_and_image_gates() -> None:
     assert "poetry lock" in text
     assert "permissions:" in text
     assert "contents: read" in text
+
+
+def test_ci_publishes_ghcr_and_github_release_from_main() -> None:
+    text = WORKFLOW.read_text()
+    assert "\n  publish:\n" in text
+    assert "ghcr.io/${{ github.repository }}" in text
+    assert "docker push" in text
+    assert "gh release create" in text
+    assert "github.ref == 'refs/heads/main'" in text
