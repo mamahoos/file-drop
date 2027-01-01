@@ -4,9 +4,9 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-os.environ.setdefault("TESTING", "1")
-os.environ.setdefault("TEST_DATABASE_URL", "sqlite+aiosqlite:///./test.db")
-os.environ.setdefault("STORAGE_BACKEND", "local")
+os.environ["TESTING"] = "1"
+os.environ["TEST_DATABASE_URL"] = "sqlite+aiosqlite:///./test.db"
+os.environ["STORAGE_BACKEND"] = "local"
 
 from app.core.security import create_access_token
 from app.database.connection import async_engine, async_session_factory

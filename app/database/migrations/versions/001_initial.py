@@ -10,6 +10,7 @@ from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "001_initial"
@@ -19,8 +20,24 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    userrole = sa.Enum("developer", "superuser", "user", name="userrole")
-    userrole.create(op.get_bind(), checkfirst=True)
+    userrole = postgresql.ENUM(
+        "developer",
+        "superuser",
+        "user",
+        name="userrole",
+        create_type=False,
+    )
+    op.execute(
+        sa.text(
+            """
+            DO $$ BEGIN
+                CREATE TYPE userrole AS ENUM ('developer', 'superuser', 'user');
+            EXCEPTION
+                WHEN duplicate_object THEN NULL;
+            END $$;
+            """
+        )
+    )
 
     op.create_table(
         "users",

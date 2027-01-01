@@ -9,6 +9,7 @@ from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision: str = "002_invites_acl"
 down_revision: Union[str, None] = "001_initial"
@@ -41,7 +42,13 @@ def upgrade() -> None:
         existing_nullable=False,
     )
 
-    userrole = sa.Enum("developer", "superuser", "user", name="userrole")
+    userrole = postgresql.ENUM(
+        "developer",
+        "superuser",
+        "user",
+        name="userrole",
+        create_type=False,
+    )
     op.create_table(
         "invites",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
