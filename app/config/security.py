@@ -33,5 +33,24 @@ class SecurityConfigClass(BaseConfig):
         return value
 
 
+INSECURE_SECRET_MARKERS = ("change-me", "changeme", "CHANGE_ME")
+
+
+def require_production_secret(secret: str, *, testing: bool) -> None:
+    """Refuse placeholder or short JWT secrets outside tests."""
+    if testing:
+        return
+    value = (secret or "").strip()
+    if len(value) < 32:
+        raise RuntimeError("SECRET_KEY must be at least 32 characters")
+    lowered = value.lower()
+    if any(marker.lower() in lowered for marker in INSECURE_SECRET_MARKERS):
+        raise RuntimeError("SECRET_KEY is still a placeholder")
+
+
 SecurityConfig = SecurityConfigClass()  # type: ignore[call-arg]
-__all__ = ("SecurityConfig", "SecurityConfigClass")
+__all__ = (
+    "SecurityConfig",
+    "SecurityConfigClass",
+    "require_production_secret",
+)

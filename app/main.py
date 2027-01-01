@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from app.config.base import is_testing
+from app.config.security import SecurityConfig, require_production_secret
 from app.core.app import create_app
 from app.core.redis_client import close_redis
 from app.database.connection import async_session_factory, init_async_engine
@@ -10,6 +11,7 @@ from app.services.bootstrap import ensure_bootstrap_developer
 
 @asynccontextmanager
 async def lifespan(app):
+    require_production_secret(SecurityConfig.secret_key, testing=is_testing())
     await init_async_engine()
     if not is_testing():
         async with async_session_factory() as session:
