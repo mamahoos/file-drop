@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.limits import LIST_CAP
 from app.database.models.invite import Invite
 from app.database.models.user import User, UserRole
 from app.repositories.invite import InviteRepository
@@ -130,4 +131,4 @@ class InviteService:
         return invite
 
     async def list_recent(self) -> list[Invite]:
-        return await self.repo.list_recent()
+        return await self.repo.list_recent(limit=LIST_CAP)

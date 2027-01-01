@@ -145,7 +145,7 @@ function loginView(error = "") {
       <form id="login" class="stack">
         <label><span>Username</span><input class="block-caret" name="username" required autocomplete="username"></label>
         <label><span>Password</span><input class="block-caret" name="password" type="password" required autocomplete="current-password"></label>
-        ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
+        ${error ? `<p class="error" role="alert" tabindex="-1">${escapeHtml(error)}</p>` : ""}
         <button class="gold" type="submit">Enter</button>
       </form>
     </section>
@@ -171,8 +171,8 @@ function inviteView(preview, error = "") {
         preview.valid
           ? `<form id="accept" class="stack" style="margin-top:1rem">
               <label><span>Username</span><input class="block-caret" name="username" required autocomplete="username"></label>
-              <label><span>Password (8+)</span><input class="block-caret" name="password" type="password" required minlength="8"></label>
-              ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
+              <label><span>Password (8+)</span><input class="block-caret" name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+              ${error ? `<p class="error" role="alert" tabindex="-1">${escapeHtml(error)}</p>` : ""}
               <button class="gold" type="submit">Create account</button>
             </form>`
           : `<p class="error">Used, revoked, or expired.</p>`
@@ -1054,6 +1054,13 @@ function settingsView() {
   `;
 }
 
+function paintAuth(html) {
+  const root = document.getElementById("app");
+  root.innerHTML = html;
+  const alertEl = root.querySelector('[role="alert"]');
+  if (alertEl instanceof HTMLElement) alertEl.focus();
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({
     "&": "&amp;",
@@ -1090,7 +1097,7 @@ async function render() {
       state.me = await api("/api/auth/me");
     } catch {
       clearSession();
-      root.innerHTML = loginView("Session expired");
+      paintAuth(loginView("Session expired"));
       return;
     }
   }
@@ -1255,10 +1262,10 @@ document.addEventListener("submit", async (e) => {
     }
   } catch (err) {
     const msg = err.message || "Failed";
-    if (form.id === "login") document.getElementById("app").innerHTML = loginView(msg);
+    if (form.id === "login") paintAuth(loginView(msg));
     else if (form.id === "accept") {
       const preview = await api(`/api/auth/invite/${state.inviteToken}`).catch(() => null);
-      document.getElementById("app").innerHTML = inviteView(preview, msg);
+      paintAuth(inviteView(preview, msg));
     } else {
       if (form.id === "settings-mime" || form.id === "settings-gate") state.settingsError = msg;
       else state.notice = msg;

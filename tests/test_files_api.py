@@ -46,6 +46,10 @@ def test_drop_script_has_progress_and_drop_errors(client: TestClient) -> None:
     assert "escapeHtml(error)" in text
     assert "escapeHtml(state.me.username)" in text
     assert 'role="alert"' in text
+    assert 'tabindex="-1"' in text
+    assert "autocomplete=\"new-password\"" in text
+    assert "paintAuth(" in text
+    assert "alertEl.focus()" in text
     assert "Uploads are currently disabled" in text
     assert "fail closed" in text
     assert "uploader_username" in text
@@ -114,9 +118,16 @@ def test_own_files_and_quota(client: TestClient, user_headers: dict[str, str], a
     bad_type = client.post(
         "/api/files",
         headers=user_headers,
-        files={"file": ("x.bin", io.BytesIO(b"abc"), "application/octet-stream")},
+        files={"file": ("x.bin", io.BytesIO(b"\x00\x01\x02"), "application/octet-stream")},
     )
     assert bad_type.status_code == 400
+
+    spoof = client.post(
+        "/api/files",
+        headers=user_headers,
+        files={"file": ("evil.txt", io.BytesIO(b"\x89PNG\r\n\x1a\nIHDR"), "text/plain")},
+    )
+    assert spoof.status_code == 400
 
 
 def test_download_range_and_json_password(client: TestClient, auth_headers: dict[str, str]) -> None:

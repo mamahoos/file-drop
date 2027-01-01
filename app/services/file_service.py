@@ -1,4 +1,3 @@
-import mimetypes
 import secrets
 from datetime import UTC, datetime
 
@@ -6,6 +5,7 @@ from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import AppConfig, StorageConfig
+from app.core.limits import LIST_CAP
 from app.core.security import get_password_hash, verify_password
 from app.database.models.file import DownloadLink, File
 from app.database.models.user import User, UserRole
@@ -17,7 +17,7 @@ from app.schemas.file import (
     FileResponse,
     FileUploadResponse,
 )
-from app.services.mime import effective_allowlist, mime_allowed
+from app.services.mime import effective_allowlist, mime_allowed, sniff_mime
 from app.services.storage import ObjectStorage, get_storage
 
 
@@ -99,8 +99,8 @@ class FileService:
 
     async def list_files(self, user: User, *, all_files: bool = False) -> list[File]:
         if all_files and user.role in (UserRole.DEVELOPER, UserRole.SUPERUSER):
-            return await self.file_repo.list_recent()
-        return await self.file_repo.get_by_uploader(user.id)
+            return await self.file_repo.list_recent(limit=LIST_CAP)
+        return await self.file_repo.get_by_uploader(user.id, limit=LIST_CAP)
 
     async def upload_file(
         self,
@@ -122,8 +122,7 @@ class FileService:
         if not await self.check_user_quota(user, size):
             raise ValueError("Upload quota exceeded")
 
-        guessed = mimetypes.guess_type(upload.filename or "")[0]
-        mime_type = guessed or upload.content_type
+        mime_type = sniff_mime(content)
         if user.role not in (UserRole.DEVELOPER, UserRole.SUPERUSER):
             allow = effective_allowlist(user.allowed_mime_types, await self.get_global_mime())
             if not mime_allowed(mime_type, allow):
