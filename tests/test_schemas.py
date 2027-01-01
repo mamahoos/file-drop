@@ -20,7 +20,7 @@ def test_user_create_valid() -> None:
     """UserCreate accepts valid data."""
     data = UserCreate(
         username="newuser",
-        password="secret",
+        password="secret12",
         email="a@b.com",
         role=UserRole.USER,
     )
@@ -30,7 +30,7 @@ def test_user_create_valid() -> None:
 
 def test_user_create_minimal() -> None:
     """UserCreate works with minimal fields."""
-    data = UserCreate(username="u", password="p")
+    data = UserCreate(username="u", password="password1")
     assert data.email is None
     assert data.role == UserRole.USER
 
@@ -47,6 +47,7 @@ def test_user_response_from_attributes() -> None:
         upload_quota_count = 5
         uploaded_bytes = 0
         upload_count = 0
+        allowed_mime_types = "text/plain"
 
     resp = UserResponse.model_validate(FakeUser())
     assert resp.id == 1

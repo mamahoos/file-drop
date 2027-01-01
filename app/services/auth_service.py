@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.database.models.user import User
 from app.repositories.user import UserRepository
-from app.schemas.user import LoginRequest, Token, UserCreate, UserResponse
+from app.schemas.user import LoginRequest, MeResponse, Token, UserCreate, UserResponse
+from app.services.file_service import FileService
 
 
 class AuthService:
@@ -39,6 +40,7 @@ class AuthService:
             role=data.role,
             upload_quota_bytes=data.upload_quota_bytes,
             upload_quota_count=data.upload_quota_count,
+            allowed_mime_types=data.allowed_mime_types,
         )
         self.db.add(user)
         await self.db.flush()
@@ -57,4 +59,9 @@ class AuthService:
             upload_quota_count=user.upload_quota_count,
             uploaded_bytes=user.uploaded_bytes,
             upload_count=user.upload_count,
+            allowed_mime_types=user.allowed_mime_types,
         )
+
+    async def to_me(self, user: User) -> MeResponse:
+        policy = await FileService(self.db).session_policy(user)
+        return MeResponse(**self.to_response(user).model_dump(), **policy)

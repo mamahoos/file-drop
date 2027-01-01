@@ -31,7 +31,18 @@ class FileRepository(BaseRepository[File]):
         """Get files by uploader."""
         result = await self.session.execute(
             select(File)
+            .options(selectinload(File.uploader))
             .where(File.uploader_id == uploader_id)
+            .offset(skip)
+            .limit(limit)
+            .order_by(File.created_at.desc())
+        )
+        return list(result.scalars().all())
+
+    async def list_recent(self, skip: int = 0, limit: int = 100) -> list[File]:
+        result = await self.session.execute(
+            select(File)
+            .options(selectinload(File.uploader))
             .offset(skip)
             .limit(limit)
             .order_by(File.created_at.desc())
@@ -53,3 +64,11 @@ class DownloadLinkRepository(BaseRepository[DownloadLink]):
             .where(DownloadLink.token == token)
         )
         return result.scalar_one_or_none()
+
+    async def list_for_file(self, file_id: int) -> list[DownloadLink]:
+        result = await self.session.execute(
+            select(DownloadLink)
+            .where(DownloadLink.file_id == file_id)
+            .order_by(DownloadLink.created_at.desc())
+        )
+        return list(result.scalars().all())

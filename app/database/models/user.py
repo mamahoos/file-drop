@@ -4,7 +4,7 @@
 
 from enum import Enum
 
-from sqlalchemy import Enum as SQLEnum, String
+from sqlalchemy import BigInteger, Enum as SQLEnum, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.models.base import Base, TimestampMixin
@@ -32,10 +32,11 @@ class User(Base, TimestampMixin):
         default=UserRole.USER,
     )
     is_active: Mapped[bool] = mapped_column(default=True)
-    upload_quota_bytes: Mapped[int | None] = mapped_column(nullable=True)
-    upload_quota_count: Mapped[int | None] = mapped_column(nullable=True)
-    uploaded_bytes: Mapped[int] = mapped_column(default=0)
-    upload_count: Mapped[int] = mapped_column(default=0)
+    upload_quota_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    upload_quota_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    uploaded_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+    upload_count: Mapped[int] = mapped_column(Integer, default=0)
+    allowed_mime_types: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     files: Mapped[list["File"]] = relationship(
         "File",

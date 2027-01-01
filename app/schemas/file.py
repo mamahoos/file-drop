@@ -25,6 +25,7 @@ class DownloadLinkResponse(BaseModel):
     max_downloads: int | None
     download_count: int
     is_active: bool
+    has_password: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -37,6 +38,8 @@ class FileResponse(BaseModel):
     size_bytes: int
     mime_type: str | None
     created_at: datetime
+    uploader_id: int | None = None
+    uploader_username: str | None = None
 
     model_config = {"from_attributes": True}
 

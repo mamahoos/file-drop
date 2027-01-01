@@ -13,3 +13,9 @@ class AuditLogRepository(BaseRepository[AuditLog]):
 
     def __init__(self, session) -> None:
         super().__init__(session, AuditLog)
+
+    async def list_recent(self, limit: int = 50) -> list[AuditLog]:
+        result = await self.session.execute(
+            select(AuditLog).order_by(AuditLog.id.desc()).limit(limit)
+        )
+        return list(result.scalars().all())

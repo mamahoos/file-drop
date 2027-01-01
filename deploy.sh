@@ -1,40 +1,11 @@
-#!/bin/bash
-# ==========================================
-#  BUILD & PACKAGE FOR SERVER DEPLOYMENT
-# ==========================================
-
-set -e
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
-
-PROJECT="fast-upload-service"
-ZIP_NAME="${PROJECT}-deploy-$(date +%Y%m%d-%H%M).zip"
-
-echo ">>> Building Docker image..."
-docker compose -f compose.deploy.yaml build
-
-echo ">>> Creating deployment package..."
+#!/usr/bin/env bash
+set -euo pipefail
+# Package sources for a server that already runs infra-postgres + infra-traefik.
+cd "$(dirname "$0")"
+ZIP_NAME="fast-upload-service-deploy-$(date +%Y%m%d-%H%M).zip"
 zip -r "$ZIP_NAME" . \
-  -x "*.pyc" \
-  -x "*__pycache__*" \
-  -x ".git/*" \
-  -x ".venv/*" \
-  -x "*.venv/*" \
-  -x "test.db" \
-  -x "*.coverage" \
-  -x "htmlcov/*" \
-  -x ".pytest_cache/*" \
-  -x "*.zip" \
-  -x "uploads/*" \
-  -x "logs/*"
-
-echo ""
-echo ">>> Done! Package: $(pwd)/$ZIP_NAME"
-echo ""
-echo ">>> Deploy on server:"
-echo "   1. scp $ZIP_NAME debian@185.226.118.175:~/"
-echo "   2. ssh debian@185.226.118.175"
-echo "   3. unzip $ZIP_NAME -d $PROJECT && cd $PROJECT"
-echo "   4. docker compose -f compose.deploy.yaml up -d"
-echo ""
+  -x "*.pyc" -x "*__pycache__*" -x ".git/*" -x ".venv/*" -x "test.db" \
+  -x "*.zip" -x "uploads/*" -x "logs/*" -x ".pytest_cache/*"
+echo "Package: $ZIP_NAME"
+echo "On the server: fill .env, ./scripts/bootstrap-db.sh, then"
+echo "docker compose -f compose.infra.yml -f compose.yaml up -d --build"

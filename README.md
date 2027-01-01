@@ -1,73 +1,43 @@
 # Fast Upload Service
 
-Production-ready file upload/download service with Admin Panel, built with FastAPI, PostgreSQL, Redis, and Docker.
+Invite-only file transfer with quotas, MIME allowlists, signed-style download links, and a Ghostty-green UI. Storage is Garage (S3). Postgres and Traefik come from the existing `infra-*` stacks.
 
-## Features
+See [SPEC.md](SPEC.md) for product rules. Do not commit real hostnames or secrets.
 
-- **User Roles:** Developer (God Mode), Superuser (Admin), User with quotas
-- **File Management:** Upload, download, link expiration, password protection
-- **Security:** JWT auth, rate limiting (Redis), IP blocking, Nginx reverse proxy
-- **Admin Panel:** Analytics, user management, dynamic settings
+## Stack
 
-## Quick Start
+```
+compose.infra.yml   Redis + Garage (this repo)
+compose.yaml        FastAPI app → infra_db_net + infra_proxy_net
+infra-postgres      existing, internal network
+infra-traefik       existing, origin HTTP (TLS in front / CDN)
+```
 
-### Docker Compose (Recommended)
+## Production
+
+1. Copy `.env.example` to `.env` on the server. Set `TRAEFIK_HOST`, `BASE_URL`, Postgres role, Garage keys, `SECRET_KEY`, bootstrap admin.
+2. Replace the placeholder hex values in `infra/garage/garage.toml`.
+3. Create the app database: `./scripts/bootstrap-db.sh`
+4. Bring the stack up:
+
+```bash
+docker compose -f compose.infra.yml -f compose.yaml up -d --build
+```
+
+First empty database creates the developer from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_PASSWORD`. After that, mint invites in the UI.
+
+## Laptop
 
 ```bash
 cp .env.example .env
-# Edit .env with your SECRET_KEY and credentials
-docker compose up -d
+docker compose -f compose.infra.yml -f compose.yaml -f compose.dev.yaml up -d --build
 ```
 
-Then run migrations and create initial admin:
+`compose.dev.yaml` adds a local Postgres and publishes `:8000`.
+
+## Tests
 
 ```bash
-docker compose exec app alembic upgrade head
-# Register first user via API: POST /api/auth/register
+poetry install --with dev
+poetry run poe test
 ```
-
-### Local Development
-
-```bash
-poetry install
-cp .env.example .env
-# Ensure PostgreSQL and Redis are running
-poetry run poe migrate
-poetry run poe dev
-```
-
-## API Endpoints
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | / | Upload form (login required for upload) |
-| POST | /api/auth/login | Get JWT token |
-| POST | /api/auth/register | Register user |
-| POST | /upload | Upload file (Bearer token) |
-| GET | /files/{token} | Download file (public) |
-| GET | /api/admin/analytics | Admin analytics |
-| POST | /api/admin/users | Create user |
-
-## Project Structure
-
-```
-app/
-├── config/       # Configuration (base, postgres, redis, security)
-├── core/         # App factory, deps, security, middleware
-├── database/     # Models, connection, migrations
-├── repositories/ # Data access layer
-├── routers/      # API routes (auth, files, admin)
-├── schemas/      # Pydantic schemas
-├── services/     # Business logic
-├── static/
-└── templates/
-```
-
-## Tasks (poe)
-
-- `poe dev` - Run uvicorn with reload
-- `poe test` - Run pytest
-- `poe migrate` - Apply Alembic migrations
-- `poe makemigrations "message"` - Create migration
-- `poe lint` - Ruff check
-- `poe format` - Ruff format

@@ -7,23 +7,17 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.staticfiles import StaticFiles
+from starlette.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.config import RedisConfig
+from app.core.client_ip import get_client_ip
+from app.core.limits import BLOCK_KEY_PREFIX, BLOCK_SECONDS, DEFAULT_RATE_LIMIT
 from app.core.middleware import IPBlockingMiddleware
 from app.core.redis_client import get_redis
-
-
-def get_client_ip(request: Request) -> str:
-    """Extract client IP for rate limiting (supports X-Forwarded-For)."""
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
 
 # ==========================================
 #  LOGGING SETUP
@@ -60,7 +54,7 @@ def create_app(*, lifespan=None) -> FastAPI:
     limiter = Limiter(
         key_func=get_client_ip,
         storage_uri=storage_uri,
-        default_limits=["100/minute"],
+        default_limits=[DEFAULT_RATE_LIMIT],
     )
 
     app = FastAPI(
@@ -78,8 +72,8 @@ def create_app(*, lifespan=None) -> FastAPI:
         try:
             redis_client = await get_redis()
             await redis_client.setex(
-                f"blocked_ip:{client_ip}",
-                3600,  # Block for 1 hour
+                f"{BLOCK_KEY_PREFIX}{client_ip}",
+                BLOCK_SECONDS,
                 "1",
             )
         except Exception as e:
@@ -90,10 +84,17 @@ def create_app(*, lifespan=None) -> FastAPI:
     app.add_middleware(SlowAPIMiddleware)
     app.add_middleware(IPBlockingMiddleware)
 
-    # Mount static and templates
+    class CachedStaticFiles(StaticFiles):
+        async def get_response(self, path, scope):
+            response = await super().get_response(path, scope)
+            response.headers["Cache-Control"] = (
+                "public, max-age=86400, stale-while-revalidate=604800"
+            )
+            return response
+
     static_path = Path(__file__).parent.parent / "static"
     if static_path.exists():
-        app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
+        app.mount("/static", CachedStaticFiles(directory=str(static_path)), name="static")
 
     templates_path = Path(__file__).parent.parent / "templates"
     if templates_path.exists():

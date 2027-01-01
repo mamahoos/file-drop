@@ -6,7 +6,7 @@ authors = [
     {name = "mamahoos",email = "m.h.kkouhkan@gmail.com"}
 ]
 readme = "README.md"
-requires-python = ">=3.13,<3.15"
+requires-python = ">=3.12,<3.15"
 dependencies = [
     "fastapi (>=0.135.1,<0.136.0)",
     "uvicorn (>=0.41.0,<0.42.0)",
@@ -22,13 +22,18 @@ dependencies = [
     "bcrypt (>=4.0.0,<5.0.0)",
     "slowapi (>=0.1.9,<0.2.0)",
     "jinja2 (>=3.1.0,<4.0.0)",
+    "boto3 (>=1.35.0,<2.0.0)",
 ]
 
-# Runflare Mirror for National Network
+# Runflare Mirror for National Network; PyPI is fallback when the mirror is down.
 [[tool.poetry.source]]
 name = "runflare"
 url = "https://mirror-pypi.runflare.com/simple"
 priority = "primary"
+
+[[tool.poetry.source]]
+name = "PyPI"
+priority = "supplemental"
 
 [tool.poetry]
 package-mode = false
