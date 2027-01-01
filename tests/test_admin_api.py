@@ -225,3 +225,17 @@ def test_people_and_invites_export(
     assert isinstance(dumped.json(), list)
     assert all("token" not in row for row in dumped.json())
     assert all("hashed_password" not in row for row in dumped.json())
+
+
+def test_list_users_skip_limit_and_total(
+    client: TestClient, auth_headers: dict[str, str], user_headers: dict[str, str]
+) -> None:
+    page = client.get("/api/admin/users?skip=0&limit=1", headers=auth_headers)
+    assert page.status_code == 200
+    assert len(page.json()) == 1
+    assert int(page.headers["x-total-count"]) >= 2
+
+    rest = client.get("/api/admin/users?skip=1&limit=1", headers=auth_headers)
+    assert rest.status_code == 200
+    assert len(rest.json()) == 1
+    assert rest.json()[0]["id"] != page.json()[0]["id"]

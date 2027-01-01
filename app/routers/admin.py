@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -145,10 +145,16 @@ async def export_invites(
 
 @router.get("/users", response_model=list[UserResponse])
 async def list_users(
+    response: Response,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(LIST_CAP, ge=1, le=LIST_CAP),
     current_user: User = Depends(get_current_superuser),
     db: AsyncSession = Depends(get_db),
 ) -> list[User]:
-    return await UserRepository(db).get_all(limit=LIST_CAP)
+    repo = UserRepository(db)
+    users = await repo.get_all(skip=skip, limit=limit)
+    response.headers["X-Total-Count"] = str(await repo.count_all())
+    return users
 
 
 @router.patch("/users/{user_id}", response_model=UserResponse)
