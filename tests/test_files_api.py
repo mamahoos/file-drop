@@ -43,6 +43,9 @@ def test_drop_script_has_progress_and_drop_errors(client: TestClient) -> None:
     assert "isoFromLocal(raw.expires_at)" in text
     assert "memoryToken" in text
     assert "data-logout" in text
+    assert "escapeHtml(error)" in text
+    assert "escapeHtml(state.me.username)" in text
+    assert 'role="alert"' in text
     assert "Uploads are currently disabled" in text
     assert "fail closed" in text
     assert "uploader_username" in text

@@ -92,7 +92,15 @@ nav.tabs {
   cursor: pointer;
   font: inherit;
 }
+.tab { min-height: 2.5rem; }
 .tab:hover { color: var(--fg); background: var(--surface-hover); border-color: rgba(78, 214, 109, 0.22); }
+.tab:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
 .tab.active {
   color: var(--fg);
   background: var(--surface-active);

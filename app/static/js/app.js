@@ -128,7 +128,7 @@ function shell(inner) {
   return `
     <header class="top">
       <div class="brand"><strong>FUS</strong><span>controlled uploads</span></div>
-      <div class="who">${state.me.username} · ${state.me.role} <button type="button" data-logout>Sign out</button></div>
+      <div class="who">${escapeHtml(state.me.username)} · ${escapeHtml(state.me.role)} <button type="button" data-logout>Sign out</button></div>
     </header>
     <nav class="tabs">${tabs()}</nav>
     <main class="view ripple">${inner}</main>
@@ -145,7 +145,7 @@ function loginView(error = "") {
       <form id="login" class="stack">
         <label><span>Username</span><input class="block-caret" name="username" required autocomplete="username"></label>
         <label><span>Password</span><input class="block-caret" name="password" type="password" required autocomplete="current-password"></label>
-        ${error ? `<p class="error">${error}</p>` : ""}
+        ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
         <button class="gold" type="submit">Enter</button>
       </form>
     </section>
@@ -159,20 +159,20 @@ function inviteView(preview, error = "") {
   const chips = (preview.allowed_mime_types || "")
     .split(",")
     .filter(Boolean)
-    .map((t) => `<span class="chip">${t.trim()}</span>`)
+    .map((t) => `<span class="chip">${escapeHtml(t.trim())}</span>`)
     .join("");
   return `
     <section class="login card">
       <p class="kicker">invite</p>
       <h1>${preview.valid ? "Join" : "Invite closed"}</h1>
-      <p class="lede">Role <strong>${preview.role}</strong>. Quota ${fmtBytes(preview.upload_quota_bytes)} / ${preview.upload_quota_count ?? "∞"} files.</p>
+      <p class="lede">Role <strong>${escapeHtml(preview.role)}</strong>. Quota ${fmtBytes(preview.upload_quota_bytes)} / ${preview.upload_quota_count ?? "∞"} files.</p>
       <div class="chips">${chips || '<span class="chip">inherit global types</span>'}</div>
       ${
         preview.valid
           ? `<form id="accept" class="stack" style="margin-top:1rem">
-              <label><span>Username</span><input class="block-caret" name="username" required></label>
+              <label><span>Username</span><input class="block-caret" name="username" required autocomplete="username"></label>
               <label><span>Password (8+)</span><input class="block-caret" name="password" type="password" required minlength="8"></label>
-              ${error ? `<p class="error">${error}</p>` : ""}
+              ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
               <button class="gold" type="submit">Create account</button>
             </form>`
           : `<p class="error">Used, revoked, or expired.</p>`
