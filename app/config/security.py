@@ -23,7 +23,7 @@ class SecurityConfigClass(BaseConfig):
     access_token_expire_minutes: int = Field(
         default=60, alias="ACCESS_TOKEN_EXPIRE_MINUTES"
     )
-    bcrypt_rounds: int = Field(default=12, alias="BCRYPT_ROUNDS")
+    bcrypt_rounds: int = Field(default=12, ge=12, le=16, alias="BCRYPT_ROUNDS")
 
     @field_validator("algorithm")
     @classmethod
