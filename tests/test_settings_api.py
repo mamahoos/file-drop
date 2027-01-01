@@ -79,6 +79,9 @@ def test_global_mime_fail_closed(
     )
     token = login.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
+    me = client.get("/api/auth/me", headers=headers)
+    assert me.status_code == 200, me.text
+    assert me.json()["effective_mime_types"] == "image/png"
 
     blocked = client.post(
         "/api/files",
