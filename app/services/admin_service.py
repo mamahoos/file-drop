@@ -301,8 +301,10 @@ class AdminService:
         "created_at",
     )
 
-    async def list_audit(self, limit: int = 50) -> list[dict]:
-        rows = await self.audit_repo.list_recent(max(1, min(limit, 500)))
+    async def list_audit(self, limit: int = 50, skip: int = 0) -> list[dict]:
+        rows = await self.audit_repo.list_recent(
+            skip=max(0, skip), limit=max(1, min(limit, 500))
+        )
         user_ids = {row.user_id for row in rows if row.user_id}
         names: dict[int, str] = {}
         if user_ids:
@@ -324,6 +326,9 @@ class AdminService:
             }
             for row in rows
         ]
+
+    async def count_audit(self) -> int:
+        return await self.audit_repo.count_all()
 
     def as_csv(self, fieldnames: list[str] | tuple[str, ...], rows: list[dict]) -> str:
         import csv

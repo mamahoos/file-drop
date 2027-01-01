@@ -42,6 +42,7 @@ const state = {
   filesTotal: 0,
   usersTotal: 0,
   invitesTotal: 0,
+  auditTotal: 0,
 };
 
 function token() {
@@ -894,6 +895,7 @@ function auditCard() {
           .join("")}
       </p>
       ${items ? `<ul class="abuse-list">${items}</ul>` : `<p class="empty">No events in this filter.</p>`}
+      ${moreButton("audit", state.audit.length, state.auditTotal)}
     </section>
   `;
 }
@@ -1177,7 +1179,11 @@ async function render() {
       state.abuseError = err.message || "Could not load rate-limit view";
     }
     try {
-      state.audit = await api("/api/admin/audit");
+      const params = new URLSearchParams();
+      params.set("skip", "0");
+      params.set("limit", String(Math.max(LIST_PAGE, state.audit.length) || LIST_PAGE));
+      state.audit = await api(`/api/admin/audit?${params}`);
+      state.auditTotal = lastTotalCount;
       state.auditError = "";
     } catch (err) {
       state.audit = [];
@@ -1463,6 +1469,16 @@ document.addEventListener("click", async (e) => {
     const batch = await api(`/api/admin/invites?${params}`);
     state.invites = state.invites.concat(batch);
     state.invitesTotal = lastTotalCount;
+    await render();
+    return;
+  }
+  if (t.dataset.more === "audit") {
+    const params = new URLSearchParams();
+    params.set("skip", String(state.audit.length));
+    params.set("limit", String(LIST_PAGE));
+    const batch = await api(`/api/admin/audit?${params}`);
+    state.audit = state.audit.concat(batch);
+    state.auditTotal = lastTotalCount;
     await render();
     return;
   }

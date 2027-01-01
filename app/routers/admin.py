@@ -50,10 +50,18 @@ async def list_abuse(
 async def list_audit(
     current_user: User = Depends(get_current_superuser),
     db: AsyncSession = Depends(get_db),
-    limit: int = 50,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=LIST_CAP),
 ) -> list[dict]:
-    payload = await AdminService(db).list_audit(limit)
-    return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})
+    service = AdminService(db)
+    payload = await service.list_audit(limit=limit, skip=skip)
+    return JSONResponse(
+        payload,
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Total-Count": str(await service.count_audit()),
+        },
+    )
 
 
 @router.get("/audit/export")
