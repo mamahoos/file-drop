@@ -1,16 +1,15 @@
-# ==========================================
-#  ADMIN ROUTER
-# ==========================================
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_developer, get_current_superuser, get_db
-from app.database.models.user import User
+from app.core.security import get_password_hash
+from app.database.models.user import User, UserRole
+from app.repositories.user import UserRepository
 from app.schemas.admin import SettingUpdate
-from app.schemas.user import UserCreate, UserResponse
+from app.schemas.invite import InviteCreate, InviteResponse
+from app.schemas.user import UserResponse, UserUpdate
 from app.services.admin_service import AdminService
-from app.services.auth_service import AuthService
+from app.services.invite_service import InviteService
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -20,9 +19,75 @@ async def get_analytics(
     current_user: User = Depends(get_current_superuser),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Get real-time analytics (superuser+)."""
-    service = AdminService(db)
-    return await service.get_analytics()
+    return await AdminService(db).get_analytics()
+
+
+@router.get("/users", response_model=list[UserResponse])
+async def list_users(
+    current_user: User = Depends(get_current_superuser),
+    db: AsyncSession = Depends(get_db),
+) -> list[User]:
+    return await UserRepository(db).get_all()
+
+
+@router.patch("/users/{user_id}", response_model=UserResponse)
+async def update_user(
+    user_id: int,
+    data: UserUpdate,
+    current_user: User = Depends(get_current_superuser),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    repo = UserRepository(db)
+    user = await repo.get_by_id(user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    if data.role == UserRole.DEVELOPER and current_user.role != UserRole.DEVELOPER:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot grant developer")
+    payload = data.model_dump(exclude_unset=True)
+    password = payload.pop("password", None)
+    for key, value in payload.items():
+        setattr(user, key, value)
+    if password:
+        user.hashed_password = get_password_hash(password)
+    await db.flush()
+    await db.refresh(user)
+    return user
+
+
+@router.get("/invites", response_model=list[InviteResponse])
+async def list_invites(
+    current_user: User = Depends(get_current_superuser),
+    db: AsyncSession = Depends(get_db),
+) -> list[InviteResponse]:
+    service = InviteService(db)
+    return [service.to_response(item) for item in await service.list_recent()]
+
+
+@router.post("/invites", response_model=InviteResponse)
+async def create_invite(
+    data: InviteCreate,
+    current_user: User = Depends(get_current_superuser),
+    db: AsyncSession = Depends(get_db),
+) -> InviteResponse:
+    service = InviteService(db)
+    invite = await service.create(current_user, data)
+    return service.to_response(invite)
+
+
+@router.post("/invites/{invite_id}/revoke", response_model=InviteResponse)
+async def revoke_invite(
+    invite_id: int,
+    current_user: User = Depends(get_current_superuser),
+    db: AsyncSession = Depends(get_db),
+) -> InviteResponse:
+    service = InviteService(db)
+    try:
+        invite = await service.revoke(invite_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    if invite is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    return service.to_response(invite)
 
 
 @router.get("/settings/{key}")
@@ -31,9 +96,7 @@ async def get_setting(
     current_user: User = Depends(get_current_developer),
     db: AsyncSession = Depends(get_db),
 ):
-    """Get setting by key (developer only)."""
-    service = AdminService(db)
-    setting = await service.get_setting(key)
+    setting = await AdminService(db).get_setting(key)
     if setting is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return {"key": setting.key, "value": setting.value}
@@ -46,27 +109,5 @@ async def set_setting(
     current_user: User = Depends(get_current_developer),
     db: AsyncSession = Depends(get_db),
 ):
-    """Set setting (developer only)."""
-    service = AdminService(db)
-    setting = await service.set_setting(key, data.value, data.description)
+    setting = await AdminService(db).set_setting(key, data.value, data.description)
     return {"key": setting.key, "value": setting.value}
-
-
-@router.post("/users", response_model=UserResponse)
-async def create_user(
-    data: UserCreate,
-    current_user: User = Depends(get_current_superuser),
-    db: AsyncSession = Depends(get_db),
-) -> UserResponse:
-    """Create user (superuser+)."""
-    from app.repositories.user import UserRepository
-
-    repo = UserRepository(db)
-    if await repo.get_by_username(data.username):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Username already exists",
-        )
-    service = AuthService(db)
-    user = await service.create_user(data)
-    return service.to_response(user)

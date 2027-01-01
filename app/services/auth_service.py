@@ -39,6 +39,7 @@ class AuthService:
             role=data.role,
             upload_quota_bytes=data.upload_quota_bytes,
             upload_quota_count=data.upload_quota_count,
+            allowed_mime_types=data.allowed_mime_types,
         )
         self.db.add(user)
         await self.db.flush()
@@ -57,4 +58,5 @@ class AuthService:
             upload_quota_count=user.upload_quota_count,
             uploaded_bytes=user.uploaded_bytes,
             upload_count=user.upload_count,
+            allowed_mime_types=user.allowed_mime_types,
         )

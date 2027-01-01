@@ -1,14 +1,12 @@
-# ==========================================
-#  AUTH ROUTER
-# ==========================================
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_db
-from app.repositories.user import UserRepository
-from app.schemas.user import LoginRequest, Token, UserCreate, UserResponse
+from app.core.deps import get_current_user, get_db
+from app.database.models.user import User
+from app.schemas.invite import InviteAccept, InvitePublic
+from app.schemas.user import LoginRequest, Token, UserResponse
 from app.services.auth_service import AuthService
+from app.services.invite_service import InviteService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -18,7 +16,6 @@ async def login(
     login_data: LoginRequest,
     db: AsyncSession = Depends(get_db),
 ) -> Token:
-    """Authenticate and get JWT token."""
     service = AuthService(db)
     token = await service.authenticate(login_data)
     if token is None:
@@ -29,19 +26,29 @@ async def login(
     return token
 
 
-@router.post("/register", response_model=UserResponse)
-async def register(
-    data: UserCreate,
+@router.get("/me", response_model=UserResponse)
+async def me(current_user: User = Depends(get_current_user)) -> User:
+    return current_user
+
+
+@router.get("/invite/{token}", response_model=InvitePublic)
+async def preview_invite(token: str, db: AsyncSession = Depends(get_db)) -> InvitePublic:
+    preview = await InviteService(db).public_preview(token)
+    if preview is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invite not found")
+    return preview
+
+
+@router.post("/invite/accept", response_model=UserResponse)
+async def accept_invite(
+    data: InviteAccept,
     db: AsyncSession = Depends(get_db),
 ) -> UserResponse:
-    """Register a new user (open registration for initial setup)."""
-    repo = UserRepository(db)
-    existing = await repo.get_by_username(data.username)
-    if existing:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Username already exists",
-        )
-    service = AuthService(db)
-    user = await service.create_user(data)
-    return service.to_response(user)
+    service = InviteService(db)
+    try:
+        user = await service.accept(data)
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return AuthService(db).to_response(user)

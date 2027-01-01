@@ -22,8 +22,8 @@ _engine_kwargs: dict = {
     "pool_pre_ping": not _USE_TEST_DB,
 }
 if not _USE_TEST_DB:
-    _engine_kwargs["pool_size"] = 10
-    _engine_kwargs["max_overflow"] = 20
+    _engine_kwargs["pool_size"] = 3
+    _engine_kwargs["max_overflow"] = 2
 async_engine = create_async_engine(_dsn, **_engine_kwargs)
 
 async_session_factory = async_sessionmaker(

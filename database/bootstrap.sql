@@ -1,0 +1,2 @@
+-- Reference only. Prefer scripts/bootstrap-db.sh so passwords stay in env.
+-- Instance superuser creates an application role and database. No secrets here.

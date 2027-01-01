@@ -1,0 +1,136 @@
+# Fast Upload Service — Product spec
+
+This document is the contract for backend, UI, and compose. Do not skip UI for a listed control. Hostnames and public URLs live in environment variables, never in git.
+
+## Locked decisions
+
+| Topic | Choice |
+|--------|--------|
+| Object storage | Garage (Rust, S3 API), single-node in this stack |
+| Postgres | Existing `infra-postgres` on `infra_db_net` — not bundled in prod |
+| Edge | Existing `infra-traefik` on `infra_proxy_net`; origin HTTP |
+| TLS | Terminated in front of Traefik (CDN / outer proxy) |
+| Signup | Admin-created invites only (no open register) |
+| Uploader controls | Byte + count quota, MIME allowlist, own-files isolation, link TTL / password / max downloads |
+| UI language | English |
+| Theme | Ghostty Green from `mamahoos/dot-files` |
+| Motion | Restrained Ghostty-like (tab gold, hover neon, short view ripple). No crawl, no endless shimmer |
+| RAM budget (this stack) | ~512MB for app + Redis + Garage (Postgres/Traefik are other stacks) |
+| CDN | Cache static assets; Range on downloads; no cookies on public download path |
+
+## Compose modules
+
+Two files, one project name `fus`:
+
+1. `compose.infra.yml` — Redis + Garage on internal `fus_internal`.
+2. `compose.yaml` — FastAPI app. Joins `fus_internal`, `infra_db_net`, `infra_proxy_net`. Traefik labels; host from `TRAEFIK_HOST`.
+
+```bash
+docker compose -f compose.infra.yml -f compose.yaml up -d
+```
+
+Local laptop (optional Postgres, no Traefik): `compose.dev.yaml`.
+
+App bootstrap SQL: `database/bootstrap.sql` applied against `infra-postgres` (role + database owned by the app). Secrets only from env.
+
+## Roles
+
+| Role | Meaning |
+|------|---------|
+| `developer` | God mode: settings, storage, invites, all files |
+| `superuser` | Admin: users, invites, analytics, all files |
+| `user` | Upload/list/delete **own** files only; create links on own files |
+
+First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_PASSWORD` at startup. Never expose register.
+
+## Auth & invites — UI required
+
+- Login: username + password, Ghostty block caret on focus, error inline (not alert).
+- Invite accept (`/invite/{token}`): username, password, show remaining quota/MIME of the invite **before** submit.
+- Admin **Invites**: create invite with role, quotas, MIME chips, expiry; copy relative invite URL; revoke unused; show used-by.
+- Admin **People**: list, disable, edit quotas/MIME, reset usage. Never show password hashes.
+
+## Quotas — UI required
+
+- Per-user `upload_quota_bytes` and `upload_quota_count` (`null` = unlimited; admins unlimited).
+- Dashboard meter: used / cap, gold when >80%, red when blocked.
+- Upload form refuses before the request if the file would exceed cap; server still enforces.
+
+## MIME allowlist — UI required
+
+- Per-user list + global default setting `mime_allowlist`.
+- Empty user list inherits global. Empty global = deny all except developer (fail closed).
+- Upload dropzone lists allowed types; rejected type gets a calm inline reason.
+
+## Own files — UI required
+
+- `GET /api/files` returns the caller's files; staff can pass `?all=1`.
+- Delete and link management 404 for others' files (no existence leak).
+- Library is a dense terminal table on desktop, stacked cards on small screens.
+
+## Download links — UI required
+
+Each file has a **Links** panel (not a toast with a raw URL only):
+
+- Expiry (datetime-local + presets: 1h / 1d / 7d / never)
+- Max downloads
+- Optional password (create-only; never re-display)
+- Active / revoke
+- Copy button; passworded public page is a dedicated unlock screen (`/d/{token}`)
+
+Public download: no auth cookies. Password POST is form or JSON. CDN: `private, no-store` if passworded; `public, max-age=300, s-maxage=3600` if open token.
+
+## Storage
+
+- `STORAGE_BACKEND=s3` in prod (Garage). Tests use `local`.
+- Object key is random; original filename only in DB.
+- Stream download with `Range` support.
+
+## Security (non-negotiable)
+
+- No public domain, IPs, or live secrets in the repo
+- Invite-only signup
+- JWT in `Authorization` (memory + sessionStorage for SPA; not a download cookie)
+- Rate limit + IP block remain
+- Traefik `security-headers@file`
+- Trust `X-Forwarded-*` only behind the proxy
+- Passwords: bcrypt (12 rounds); invite tokens `token_urlsafe(32)`
+- Open `/api/auth/register` removed
+
+## UI / UX system
+
+Tokens (Ghostty Green):
+
+| Token | Hex |
+|-------|-----|
+| bg | `#020603` |
+| surface | `#07100A` |
+| surface-hover | `#0B1A0E` |
+| surface-active | `#0C1D10` |
+| fg | `#B8E8BC` |
+| muted | `#729B78` |
+| neon | `#4ED66D` |
+| cursor | `#7CFF88` |
+| gold | `#D6B85A` |
+| gold-muted | `#89763A` |
+| split | `#453B1D` |
+| red | `#D65C5C` |
+
+- Font: `ui-monospace, "JetBrains Mono", "Cascadia Code", monospace` (no third-party font CDN).
+- Tabs: muted surface; **selected = gold border + soft gold glow**; hover = neon (never the same).
+- Motion: 180–280ms transform/opacity; `prefers-reduced-motion: reduce` disables.
+- Responsive: sidebar becomes a bottom tab bar &lt; 720px.
+- Unique: phosphor terminal chrome, gold “you are here”, neon hover — not a generic dashboard template.
+
+## CDN / cache
+
+- `/static/*`: `public, max-age=86400, stale-while-revalidate=604800`
+- HTML shells: `no-store`
+- Health: `GET /healthz` unauthenticated
+
+## Out of scope (later ticks)
+
+- OIDC / magic links
+- IP allowlists for upload
+- Multi-node Garage
+- Full audit log UI (log writes now; UI later)

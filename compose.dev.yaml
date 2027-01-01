@@ -1,0 +1,45 @@
+# Laptop overlay: local Postgres, published ports, no Traefik.
+# docker compose -f compose.infra.yml -f compose.yaml -f compose.dev.yaml up -d
+name: fus
+
+services:
+  app:
+    ports:
+      - "8000:8000"
+    environment:
+      POSTGRES_HOST: db
+      BASE_URL: http://127.0.0.1:8000
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - fus_internal
+    labels: []
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fus}
+      POSTGRES_DB: ${POSTGRES_DB:-fus}
+    volumes:
+      - dev_pg_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    networks:
+      - fus_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fus}"]
+      interval: 5s
+      timeout: 5s
+      retries: 8
+    mem_limit: 192m
+
+networks:
+  fus_internal:
+    name: fus_internal
+    driver: bridge
+    internal: false
+
+volumes:
+  dev_pg_data:

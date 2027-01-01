@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Unlock file</title>
+    <link rel="stylesheet" href="/static/css/theme.css">
+</head>
+<body>
+    <div class="scan" aria-hidden="true"></div>
+    <main class="gate">
+        <p class="kicker">download gate</p>
+        <h1>Unlock file</h1>
+        {% if needs_password %}
+        <p class="lede">This link is passworded. Nothing is stored in the browser.</p>
+        <form class="stack" method="post" action="/files/{{ token }}">
+            <label>
+                <span>Password</span>
+                <input type="password" name="password" required autocomplete="off">
+            </label>
+            {% if error %}<p class="error">{{ error }}</p>{% endif %}
+            <button type="submit">Download</button>
+        </form>
+        {% else %}
+        <p class="lede">Ready. This origin sits behind a CDN; the file is fetched as an attachment.</p>
+        <a class="btn" href="/files/{{ token }}">Download</a>
+        {% endif %}
+    </main>
+</body>
+</html>

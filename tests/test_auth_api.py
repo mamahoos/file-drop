@@ -1,52 +1,20 @@
-# ==========================================
-#  TESTS: AUTH API
-# ==========================================
+import uuid
 
-import pytest
 from fastapi.testclient import TestClient
 
 
-def test_register_user(client: TestClient) -> None:
-    """User registration succeeds."""
-    import uuid
-
-    username = f"user_{uuid.uuid4().hex[:8]}"
+def test_open_register_removed(client: TestClient) -> None:
     resp = client.post(
         "/api/auth/register",
-        json={
-            "username": username,
-            "password": "securepass",
-        },
+        json={"username": "x", "password": "password1"},
     )
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["username"] == username
-    assert "id" in data
-    assert "hashed_password" not in str(data)
+    assert resp.status_code in (404, 405)
 
 
-def test_register_duplicate_username(client: TestClient) -> None:
-    """Duplicate username returns 400."""
-    client.post(
-        "/api/auth/register",
-        json={"username": "dup", "password": "p"},
-    )
-    resp = client.post(
-        "/api/auth/register",
-        json={"username": "dup", "password": "p"},
-    )
-    assert resp.status_code == 400
-
-
-def test_login_success(client: TestClient) -> None:
-    """Login returns token for valid credentials."""
-    client.post(
-        "/api/auth/register",
-        json={"username": "logintest", "password": "mypass"},
-    )
+def test_login_success(client: TestClient, auth_headers: dict[str, str]) -> None:
     resp = client.post(
         "/api/auth/login",
-        json={"username": "logintest", "password": "mypass"},
+        json={"username": "testadmin", "password": "testpass123"},
     )
     assert resp.status_code == 200
     data = resp.json()
@@ -55,7 +23,6 @@ def test_login_success(client: TestClient) -> None:
 
 
 def test_login_invalid_credentials(client: TestClient) -> None:
-    """Login returns 401 for invalid credentials."""
     resp = client.post(
         "/api/auth/login",
         json={"username": "nonexistent", "password": "wrong"},
@@ -63,14 +30,34 @@ def test_login_invalid_credentials(client: TestClient) -> None:
     assert resp.status_code == 401
 
 
-def test_login_wrong_password(client: TestClient) -> None:
-    """Login returns 401 for wrong password."""
-    client.post(
-        "/api/auth/register",
-        json={"username": "u", "password": "correct"},
+def test_invite_flow(client: TestClient, auth_headers: dict[str, str]) -> None:
+    minted = client.post(
+        "/api/admin/invites",
+        headers=auth_headers,
+        json={
+            "role": "user",
+            "upload_quota_bytes": 2048,
+            "upload_quota_count": 3,
+            "allowed_mime_types": "text/plain",
+            "expires_hours": 24,
+        },
     )
-    resp = client.post(
-        "/api/auth/login",
-        json={"username": "u", "password": "wrong"},
+    assert minted.status_code == 200, minted.text
+    token = minted.json()["token"]
+    preview = client.get(f"/api/auth/invite/{token}")
+    assert preview.status_code == 200
+    assert preview.json()["valid"] is True
+
+    username = f"u_{uuid.uuid4().hex[:8]}"
+    accepted = client.post(
+        "/api/auth/invite/accept",
+        json={"token": token, "username": username, "password": "password1"},
     )
-    assert resp.status_code == 401
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["role"] == "user"
+
+    again = client.post(
+        "/api/auth/invite/accept",
+        json={"token": token, "username": "otheruser1", "password": "password1"},
+    )
+    assert again.status_code == 400

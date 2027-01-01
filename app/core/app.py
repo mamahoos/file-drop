@@ -7,7 +7,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.staticfiles import StaticFiles
+from starlette.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -90,10 +90,17 @@ def create_app(*, lifespan=None) -> FastAPI:
     app.add_middleware(SlowAPIMiddleware)
     app.add_middleware(IPBlockingMiddleware)
 
-    # Mount static and templates
+    class CachedStaticFiles(StaticFiles):
+        async def get_response(self, path, scope):
+            response = await super().get_response(path, scope)
+            response.headers["Cache-Control"] = (
+                "public, max-age=86400, stale-while-revalidate=604800"
+            )
+            return response
+
     static_path = Path(__file__).parent.parent / "static"
     if static_path.exists():
-        app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
+        app.mount("/static", CachedStaticFiles(directory=str(static_path)), name="static")
 
     templates_path = Path(__file__).parent.parent / "templates"
     if templates_path.exists():

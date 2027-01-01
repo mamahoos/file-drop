@@ -1,58 +1,22 @@
-# راهنمای دیپلوی روی سرور
+# Deploy
 
-## قبل از دیپلوی
+This app does not run its own Postgres or Traefik. Those live in `infra-postgres` and `infra-traefik`. TLS is expected to terminate in front of Traefik.
 
-1. **پسورد دیتابیس رو عوض کن** در `.env.prod`:
-   ```
-   POSTGRES_PASSWORD=یک_پسورد_قوی_و_امن
-   ```
+## On the server
 
-2. اگر دامنه داری، `BASE_URL` رو عوض کن:
-   ```
-   BASE_URL=https://yourdomain.com
-   ```
+1. Copy `.env.example` → `.env` and fill every secret. Set `TRAEFIK_HOST` and `BASE_URL` to the public origin. Do not commit that file.
+2. Put a real 64-char hex `rpc.secret` and `admin.admin_token` in `infra/garage/garage.toml`.
+3. Confirm Docker networks `infra_db_net` and `infra_proxy_net` exist.
+4. `./scripts/bootstrap-db.sh`
+5. `docker compose -f compose.infra.yml -f compose.yaml up -d --build`
+6. Sign in with the bootstrap developer, then mint invites. Disable or rotate the bootstrap password after first login.
 
-## روش ۱: با ZIP
+## Memory
 
-```bash
-# روی سیستم خودت
-./deploy.sh
+Compose caps this stack near 512MB (app 256, Garage 160, Redis 48, init 64). Postgres is out of budget because it is another stack.
 
-# کپی به سرور
-scp fast-upload-service-deploy-*.zip debian@185.226.118.175:~/
-
-# وصل شدن به سرور
-ssh debian@185.226.118.175
-
-# روی سرور
-unzip fast-upload-service-deploy-*.zip -d fast-upload-service
-cd fast-upload-service
-docker compose -f compose.deploy.yaml up -d
-```
-
-## روش ۲: با rsync
+## Logs
 
 ```bash
-rsync -avz --exclude '.git' --exclude '.venv' --exclude 'test.db' \
-  --exclude '__pycache__' --exclude '*.pyc' \
-  . debian@185.226.118.175:~/fast-upload-service/
-
-ssh debian@185.226.118.175 "cd fast-upload-service && docker compose -f compose.deploy.yaml up -d --build"
-```
-
-## بعد از دیپلوی
-
-- اپ: http://185.226.118.175
-- اولین کاربر: `POST /api/auth/register` با role=superuser
-
-```bash
-curl -X POST http://185.226.118.175/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"YOUR_PASS","role":"superuser"}'
-```
-
-## لاگ‌ها
-
-```bash
-docker compose -f compose.deploy.yaml logs -f app
+docker compose -f compose.infra.yml -f compose.yaml logs -f app
 ```

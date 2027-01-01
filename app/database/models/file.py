@@ -4,7 +4,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.models.base import Base, TimestampMixin
@@ -18,7 +18,7 @@ class File(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     filename: Mapped[str] = mapped_column(String(512), index=True)
     storage_path: Mapped[str] = mapped_column(String(1024), unique=True)
-    size_bytes: Mapped[int] = mapped_column(Integer)
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
     mime_type: Mapped[str | None] = mapped_column(String(128), nullable=True)
     uploader_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
 
