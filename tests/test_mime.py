@@ -1,4 +1,4 @@
-from app.services.mime import mime_allowed, sniff_mime
+from app.services.mime import effective_allowlist, mime_allowed, sniff_mime
 
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"rest"
@@ -35,3 +35,14 @@ def test_mime_allowed_fail_closed_and_wildcards() -> None:
     assert mime_allowed("image/png", ["image/*"]) is True
     assert mime_allowed("video/mp4", ["image/*"]) is False
     assert mime_allowed("application/pdf", ["application/pdf"]) is True
+
+
+def test_effective_allowlist_user_overrides_and_inherits() -> None:
+    assert effective_allowlist("image/png", "text/plain") == ["image/png"]
+    assert effective_allowlist(None, "text/plain,application/pdf") == [
+        "text/plain",
+        "application/pdf",
+    ]
+    assert effective_allowlist("", "text/plain") == ["text/plain"]
+    assert effective_allowlist("  ", None) == []
+    assert effective_allowlist(None, None) == []
