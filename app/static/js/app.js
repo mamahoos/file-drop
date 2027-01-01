@@ -1,4 +1,5 @@
 const tokenKey = "fus_token";
+let memoryToken = null;
 
 const state = {
   me: null,
@@ -39,7 +40,18 @@ const state = {
 };
 
 function token() {
-  return sessionStorage.getItem(tokenKey);
+  return memoryToken || sessionStorage.getItem(tokenKey);
+}
+
+function setSessionToken(value) {
+  memoryToken = value;
+  sessionStorage.setItem(tokenKey, value);
+}
+
+function clearSession() {
+  memoryToken = null;
+  sessionStorage.removeItem(tokenKey);
+  state.me = null;
 }
 
 async function downloadStaff(path, filename) {
@@ -116,7 +128,7 @@ function shell(inner) {
   return `
     <header class="top">
       <div class="brand"><strong>FUS</strong><span>controlled uploads</span></div>
-      <div class="who">${state.me.username} · ${state.me.role}</div>
+      <div class="who">${state.me.username} · ${state.me.role} <button type="button" data-logout>Sign out</button></div>
     </header>
     <nav class="tabs">${tabs()}</nav>
     <main class="view ripple">${inner}</main>
@@ -1077,7 +1089,7 @@ async function render() {
     try {
       state.me = await api("/api/auth/me");
     } catch {
-      sessionStorage.removeItem(tokenKey);
+      clearSession();
       root.innerHTML = loginView("Session expired");
       return;
     }
@@ -1161,7 +1173,7 @@ document.addEventListener("submit", async (e) => {
     if (form.id === "login") {
       const body = Object.fromEntries(new FormData(form));
       const data = await api("/api/auth/login", { method: "POST", json: body });
-      sessionStorage.setItem(tokenKey, data.access_token);
+      setSessionToken(data.access_token);
       state.me = null;
       history.replaceState({}, "", "/");
       await render();
@@ -1176,7 +1188,7 @@ document.addEventListener("submit", async (e) => {
         method: "POST",
         json: { username: body.username, password: body.password },
       });
-      sessionStorage.setItem(tokenKey, login.access_token);
+      setSessionToken(login.access_token);
       state.me = null;
       history.replaceState({}, "", "/");
       await render();
@@ -1258,6 +1270,12 @@ document.addEventListener("submit", async (e) => {
 document.addEventListener("click", async (e) => {
   const t = e.target;
   if (!(t instanceof HTMLElement)) return;
+  if (t.dataset.logout !== undefined) {
+    clearSession();
+    history.replaceState({}, "", "/");
+    await render();
+    return;
+  }
   if (t.dataset.view) {
     state.view = t.dataset.view;
     const paths = {

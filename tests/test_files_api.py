@@ -41,6 +41,8 @@ def test_drop_script_has_progress_and_drop_errors(client: TestClient) -> None:
     assert "block-caret" in text
     assert "datetime-local" in text
     assert "isoFromLocal(raw.expires_at)" in text
+    assert "memoryToken" in text
+    assert "data-logout" in text
     assert "Uploads are currently disabled" in text
     assert "fail closed" in text
     assert "uploader_username" in text

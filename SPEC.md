@@ -101,7 +101,7 @@ Share / Open Graph: `/d/{token}` is the share URL. Meta tags (`og:title`, `og:de
 
 - No public domain, IPs, or live secrets in the repo
 - Invite-only signup
-- JWT in `Authorization` (memory + sessionStorage for SPA; not a download cookie)
+- JWT in `Authorization` (memory + sessionStorage for SPA; not a download cookie). Sign out clears both. Public download never reads this token.
 - Rate limit + IP block remain
 - Traefik `security-headers@file`
 - Trust `X-Forwarded-*` only behind the proxy (`TRUST_PROXY=true` in prod compose; spoofed `X-Forwarded-For` is ignored when it is off)
