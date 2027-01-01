@@ -65,6 +65,7 @@ export function PeoplePage({ onHub }: { onHub?: () => void }) {
           ? Number(data.get("upload_quota_count"))
           : null,
         allowed_mime_types: String(data.get("allowed_mime_types") || "") || null,
+        reset_usage: data.get("reset_usage") === "on",
       }),
     });
     setUsers((current) =>
@@ -103,6 +104,10 @@ export function PeoplePage({ onHub }: { onHub?: () => void }) {
               {fmtBytes(editing.uploaded_bytes)} of{" "}
               {fmtBytes(editing.upload_quota_bytes)}
             </p>
+            <label className="toggle">
+              <input type="checkbox" name="reset_usage" />
+              reset used bytes and file count
+            </label>
             <label className="field">
               <span>Quota (MB, empty = unlimited)</span>
               <input
