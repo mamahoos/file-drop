@@ -255,8 +255,20 @@ class AdminService:
             "read_only": True,
         }
 
+    AUDIT_FIELDS = (
+        "id",
+        "action",
+        "user_id",
+        "username",
+        "ip_address",
+        "details",
+        "resource_type",
+        "resource_id",
+        "created_at",
+    )
+
     async def list_audit(self, limit: int = 50) -> list[dict]:
-        rows = await self.audit_repo.list_recent(max(1, min(limit, 100)))
+        rows = await self.audit_repo.list_recent(max(1, min(limit, 500)))
         user_ids = {row.user_id for row in rows if row.user_id}
         names: dict[int, str] = {}
         if user_ids:
@@ -276,6 +288,17 @@ class AdminService:
             }
             for row in rows
         ]
+
+    def audit_csv(self, rows: list[dict]) -> str:
+        import csv
+        from io import StringIO
+
+        buf = StringIO()
+        writer = csv.DictWriter(buf, fieldnames=list(self.AUDIT_FIELDS), extrasaction="ignore")
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({key: "" if row.get(key) is None else row.get(key) for key in self.AUDIT_FIELDS})
+        return buf.getvalue()
 
     async def record(
         self,

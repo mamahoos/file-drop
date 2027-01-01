@@ -52,7 +52,7 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 - Admin **People**: list, disable, edit quotas/MIME, reset usage. Never show password hashes.
 - Admin **Ops**: usage (files, bytes, downloads, roles, quota pressure, link states), invite funnel (minted / open / used / revoked / expired), top files by downloads. Staff-only. No secrets, tokens, or hashes.
 - Admin **Ops / abuse** (read-only): live Redis IP blocks from 429s (`blocked_ip:{ip}` TTL), limiter policy (`100/minute`, 1h block). No unblock, no mute, no edit.
-- Admin **Ops / audit** (read-only): recent staff and auth events (login, invite mint/revoke/accept, user updates, upload/delete/revoke). No passwords, tokens, or file bytes.
+- Admin **Ops / audit** (read-only): recent staff and auth events (login, invite mint/revoke/accept, user updates, upload/delete/revoke). No passwords, tokens, or file bytes. Staff can download CSV or JSON (`GET /api/admin/audit/export`).
 - Developer **Settings**: edit global `mime_allowlist` (chips), `allow_uploads` (kills all uploads, including staff), and `max_file_size_bytes` (1 KB–1 GB, applies to staff). Empty MIME list = fail-closed for ordinary uploaders. Superusers cannot change settings.
 - **No account deletion.** Disable only. Files and download links stay. Disabled users cannot log in or upload; existing public links keep working. You cannot disable yourself.
 

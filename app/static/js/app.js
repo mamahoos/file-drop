@@ -775,6 +775,10 @@ function auditCard() {
       <p class="kicker">audit</p>
       <h1>Event log</h1>
       <p class="lede">Read-only. Passwords, invite tokens, and file bytes are not stored here.</p>
+      <p class="row-actions">
+        <button type="button" data-audit-export="csv">Download CSV</button>
+        <button type="button" data-audit-export="json">Download JSON</button>
+      </p>
       <p class="filter-row">
         ${filters
           .map(
@@ -1228,6 +1232,25 @@ document.addEventListener("click", async (e) => {
   if (t.dataset.inviteFilter) {
     state.inviteFilter = t.dataset.inviteFilter;
     await render();
+  }
+  if (t.dataset.auditExport) {
+    const fmt = t.dataset.auditExport;
+    try {
+      const res = await fetch(`/api/admin/audit/export?format=${encodeURIComponent(fmt)}`, {
+        headers: { Authorization: `Bearer ${token()}` },
+      });
+      if (!res.ok) throw new Error("Export failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `audit.${fmt}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      state.auditError = err.message || "Export failed";
+      await render();
+    }
   }
   if (t.dataset.auditFilter) {
     state.auditFilter = t.dataset.auditFilter;

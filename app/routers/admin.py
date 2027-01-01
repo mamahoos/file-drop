@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_developer, get_current_superuser, get_db
@@ -41,6 +41,38 @@ async def list_audit(
 ) -> list[dict]:
     payload = await AdminService(db).list_audit(limit)
     return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})
+
+
+@router.get("/audit/export")
+async def export_audit(
+    current_user: User = Depends(get_current_superuser),
+    db: AsyncSession = Depends(get_db),
+    format: str = "csv",
+    limit: int = 500,
+):
+    service = AdminService(db)
+    rows = await service.list_audit(limit)
+    fmt = format.lower().strip()
+    headers = {"Cache-Control": "private, no-store"}
+    if fmt == "json":
+        return JSONResponse(
+            rows,
+            headers={
+                **headers,
+                "Content-Disposition": 'attachment; filename="audit.json"',
+            },
+        )
+    if fmt == "csv":
+        body = service.audit_csv(rows)
+        return Response(
+            content=body,
+            media_type="text/csv; charset=utf-8",
+            headers={
+                **headers,
+                "Content-Disposition": 'attachment; filename="audit.csv"',
+            },
+        )
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="format must be csv or json")
 
 
 @router.get("/users", response_model=list[UserResponse])

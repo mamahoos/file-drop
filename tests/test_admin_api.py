@@ -147,3 +147,19 @@ def test_audit_log_staff_readonly(
     assert invite_token not in blob
     assert "wrongpass1" not in blob
     assert all("token" not in (row.get("details") or "") for row in rows)
+
+    csv = client.get("/api/admin/audit/export?format=csv", headers=auth_headers)
+    assert csv.status_code == 200, csv.text
+    assert "text/csv" in csv.headers.get("content-type", "")
+    assert "attachment" in csv.headers.get("content-disposition", "")
+    assert csv.text.splitlines()[0].startswith("id,action,")
+    assert "invite.mint" in csv.text
+    assert invite_token not in csv.text
+    assert "wrongpass1" not in csv.text
+
+    dumped = client.get("/api/admin/audit/export?format=json", headers=auth_headers)
+    assert dumped.status_code == 200
+    assert isinstance(dumped.json(), list)
+    assert dumped.json()
+    assert client.get("/api/admin/audit/export?format=xml", headers=auth_headers).status_code == 400
+    assert client.get("/api/admin/audit/export?format=csv", headers=user_headers).status_code == 403
