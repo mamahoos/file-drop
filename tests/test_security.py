@@ -9,7 +9,7 @@ from datetime import timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.config.security import SecurityConfigClass
+from app.config.security import SecurityConfigClass, require_production_secret
 from app.core.security import (
     create_access_token,
     decode_access_token,
@@ -71,3 +71,21 @@ def test_token_with_custom_expiry() -> None:
     payload = decode_access_token(token)
     assert payload is not None
     assert payload["sub"] == "1"
+
+
+def test_require_production_secret_skips_when_testing() -> None:
+    require_production_secret(
+        "change-me-in-production-use-secrets-token-hex-32", testing=True
+    )
+
+
+def test_require_production_secret_rejects_placeholders() -> None:
+    with pytest.raises(RuntimeError):
+        require_production_secret(
+            "change-me-in-production-use-secrets-token-hex-32", testing=False
+        )
+    with pytest.raises(RuntimeError):
+        require_production_secret("CHANGE_ME_USE_openssl_rand_hex_32", testing=False)
+    with pytest.raises(RuntimeError):
+        require_production_secret("short", testing=False)
+    require_production_secret("a" * 32, testing=False)
