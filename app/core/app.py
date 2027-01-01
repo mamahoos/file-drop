@@ -14,17 +14,10 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.config import RedisConfig
+from app.core.client_ip import get_client_ip
 from app.core.limits import BLOCK_KEY_PREFIX, BLOCK_SECONDS, DEFAULT_RATE_LIMIT
 from app.core.middleware import IPBlockingMiddleware
 from app.core.redis_client import get_redis
-
-
-def get_client_ip(request: Request) -> str:
-    """Extract client IP for rate limiting (supports X-Forwarded-For)."""
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
 
 # ==========================================
 #  LOGGING SETUP

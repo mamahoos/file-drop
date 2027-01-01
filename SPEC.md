@@ -104,7 +104,7 @@ Share / Open Graph: `/d/{token}` is the share URL. Meta tags (`og:title`, `og:de
 - JWT in `Authorization` (memory + sessionStorage for SPA; not a download cookie)
 - Rate limit + IP block remain
 - Traefik `security-headers@file`
-- Trust `X-Forwarded-*` only behind the proxy
+- Trust `X-Forwarded-*` only behind the proxy (`TRUST_PROXY=true` in prod compose; spoofed `X-Forwarded-For` is ignored when it is off)
 - Passwords: bcrypt (12 rounds); invite tokens `token_urlsafe(32)`
 - Open `/api/auth/register` removed
 

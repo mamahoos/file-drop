@@ -82,11 +82,3 @@ async def get_current_developer(
             detail="Developer access required",
         )
     return current_user
-
-
-def get_client_ip(request: Request) -> str:
-    """Extract client IP from request (supports X-Forwarded-For)."""
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host or "unknown"

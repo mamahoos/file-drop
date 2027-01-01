@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import Request
 
 from app.config import StorageConfig
-from app.core.app import get_client_ip
+from app.core.client_ip import get_client_ip
 from app.core.limits import BLOCK_KEY_PREFIX, BLOCK_SECONDS, DEFAULT_RATE_LIMIT
 from app.core.redis_client import get_redis
 from app.services.mime import parse_allowlist
