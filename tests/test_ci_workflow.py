@@ -22,3 +22,5 @@ def test_ci_publishes_ghcr_and_github_release_from_main() -> None:
     assert "docker push" in text
     assert "gh release create" in text
     assert "github.ref == 'refs/heads/main'" in text
+    assert "--provenance=false" in text
+    assert "--sbom=false" in text
