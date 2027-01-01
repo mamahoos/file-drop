@@ -86,6 +86,8 @@ Each file has a **Links** panel (not a toast with a raw URL only):
 
 Public download: no auth cookies. Password POST is form or JSON. Gate HTML (`/d/{token}`) is `private, no-store` and shows expired/revoked/exhausted instead of a JSON 404. File bytes: `private, no-store` when passworded **or** `max_downloads` is set (so the counter stays honest); otherwise `public, max-age=60, s-maxage=300` plus `Accept-Ranges: bytes` for the CDN.
 
+Share / Open Graph: `/d/{token}` is the share URL. Meta tags (`og:title`, `og:description`, `og:image` → `/static/og.png`) describe filename, size, remaining, and whether a password is required. **Never embed file bytes** in the share page. `robots` / `X-Robots-Tag` are `noindex, nofollow`. No public hostname in the image asset.
+
 ## Storage
 
 - `STORAGE_BACKEND=s3` in prod (Garage). Tests use `local`.

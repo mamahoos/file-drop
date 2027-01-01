@@ -3,8 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="robots" content="noindex">
-    <title>{% if filename %}{{ filename }}{% else %}Download gate{% endif %}</title>
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ og_title }}</title>
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ og_title }}">
+    <meta property="og:description" content="{{ og_description }}">
+    <meta property="og:image" content="{{ og_image }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="FUS">
+    <meta property="og:url" content="{{ canonical }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ og_title }}">
+    <meta name="twitter:description" content="{{ og_description }}">
+    <meta name="twitter:image" content="{{ og_image }}">
     <link rel="stylesheet" href="/static/css/theme.css">
 </head>
 <body>
@@ -30,7 +42,7 @@
         <h1>Unlock file</h1>
         {% if filename %}<p class="filename">{{ filename }}</p>{% endif %}
         <p class="hint">{{ size_label }}{% if remaining is not none %} · {{ remaining }} download{{ 's' if remaining != 1 else '' }} left{% endif %}</p>
-        <p class="lede">Password is checked on the origin. This page is not cached. Nothing is stored in the browser.</p>
+        <p class="lede">Password is checked on the origin. This page is not cached. File bytes are not in this HTML.</p>
         <form class="stack" method="post" action="/files/{{ token }}">
             <label>
                 <span>Password</span>
@@ -43,7 +55,7 @@
         <h1>Ready to fetch</h1>
         {% if filename %}<p class="filename">{{ filename }}</p>{% endif %}
         <p class="hint">{{ size_label }}{% if remaining is not none %} · {{ remaining }} download{{ 's' if remaining != 1 else '' }} left{% endif %}</p>
-        <p class="lede">Attachment from this origin. Short CDN cache only when the link has no password and no download cap.</p>
+        <p class="lede">Attachment from this origin. File bytes are not embedded in this share page.</p>
         <a class="btn gold" href="/files/{{ token }}">Download</a>
         {% endif %}
     </main>

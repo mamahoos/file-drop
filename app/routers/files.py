@@ -129,21 +129,50 @@ def _wants_html(request: Request) -> bool:
     return "text/html" in accept
 
 
-def _gate_context(service: FileService, link, token: str, error: str | None = None) -> dict:
+def _share_copy(status: str, filename: str | None, size_label: str, remaining, needs_password: bool) -> tuple[str, str]:
+    name = filename or "a file"
+    if status == "missing":
+        return "Download gate", "This link is not in the catalog. No file is attached."
+    if status == "revoked":
+        return name, "This gate was revoked. The object is not in this page."
+    if status == "expired":
+        return name, "This gate expired. The object is not in this page."
+    if status == "exhausted":
+        return name, "This gate reached its download cap. The object is not in this page."
+    bits = [size_label]
+    if remaining is not None:
+        bits.append(f"{remaining} download{'s' if remaining != 1 else ''} left")
+    if needs_password:
+        bits.append("password required on origin")
+    bits.append("file bytes are not embedded")
+    title = name if filename else "Download gate"
+    return title, " · ".join(bits)
+
+
+def _gate_context(service: FileService, link, token: str, request: Request, error: str | None = None) -> dict:
     status = service.link_status(link) if link is not None else "missing"
     remaining = None
     if link is not None and link.max_downloads is not None:
         remaining = max(0, link.max_downloads - link.download_count)
     file = link.file if link is not None else None
+    filename = file.filename if file else None
+    size_label = _size_label(file.size_bytes if file else None)
+    needs_password = bool(link and link.link_password_hash)
+    og_title, og_description = _share_copy(status, filename, size_label, remaining, needs_password)
+    origin = str(request.base_url).rstrip("/")
     return {
         "token": token,
-        "needs_password": bool(link and link.link_password_hash),
+        "needs_password": needs_password,
         "error": error,
         "status": status,
-        "filename": file.filename if file else None,
-        "size_label": _size_label(file.size_bytes if file else None),
+        "filename": filename,
+        "size_label": size_label,
         "remaining": remaining,
         "expires_at": link.expires_at.isoformat() if link and link.expires_at else None,
+        "og_title": og_title,
+        "og_description": og_description,
+        "og_image": f"{origin}/static/og.png",
+        "canonical": f"{origin}/d/{token}",
     }
 
 
@@ -153,6 +182,7 @@ def _gate_response(request: Request, context: dict, status_code: int = 200):
     )
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["CDN-Cache-Control"] = "no-store"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
 
 
@@ -178,10 +208,10 @@ async def download_gate(token: str, request: Request, db: AsyncSession = Depends
     service = FileService(db)
     link = await service.inspect_link(token)
     if link is None:
-        return _gate_response(request, _gate_context(service, None, token), status_code=404)
+        return _gate_response(request, _gate_context(service, None, token, request), status_code=404)
     if service.link_status(link) != "ok":
-        return _gate_response(request, _gate_context(service, link, token), status_code=410)
-    return _gate_response(request, _gate_context(service, link, token))
+        return _gate_response(request, _gate_context(service, link, token, request), status_code=410)
+    return _gate_response(request, _gate_context(service, link, token, request))
 
 
 @router.get("/files/{token}")
@@ -197,7 +227,9 @@ async def download_file(
     if link is None or service.link_status(link) != "ok":
         if _wants_html(request):
             code = 404 if link is None else 410
-            return _gate_response(request, _gate_context(service, link, token), status_code=code)
+            return _gate_response(
+                request, _gate_context(service, link, token, request), status_code=code
+            )
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found or link expired")
 
     if request.method == "POST":
@@ -212,6 +244,7 @@ async def download_file(
                     service,
                     link,
                     token,
+                    request,
                     error="Wrong password" if password else None,
                 ),
                 status_code=401,

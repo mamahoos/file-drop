@@ -147,10 +147,11 @@ def test_extra_link_and_revoke(client: TestClient, auth_headers: dict[str, str])
 def test_unlock_gate_and_cache_headers(client: TestClient, auth_headers: dict[str, str]) -> None:
     import io
 
+    payload = b"SHARE_PAYLOAD_9f3c_not_for_html"
     open_up = client.post(
         "/api/files",
         headers=auth_headers,
-        files={"file": ("open.txt", io.BytesIO(b"cdn"), "text/plain")},
+        files={"file": ("open.txt", io.BytesIO(payload), "text/plain")},
     )
     assert open_up.status_code == 200, open_up.text
     open_token = open_up.json()["download_link"]["token"]
@@ -159,8 +160,18 @@ def test_unlock_gate_and_cache_headers(client: TestClient, auth_headers: dict[st
     assert "text/html" in gate.headers.get("content-type", "")
     assert "Unlock" in gate.text or "Ready" in gate.text
     assert "no-store" in gate.headers.get("cache-control", "")
+    assert "noindex" in gate.headers.get("x-robots-tag", "")
+    assert 'property="og:title"' in gate.text
+    assert "open.txt" in gate.text
+    assert "/static/og.png" in gate.text
+    assert "file bytes are not embedded" in gate.text.lower()
+    assert payload.decode() not in gate.text
+    card = client.get("/static/og.png")
+    assert card.status_code == 200
+    assert card.content[:8] == b"\x89PNG\r\n\x1a\n"
     body = client.get(f"/files/{open_token}")
     assert body.status_code == 200
+    assert body.content == payload
     assert "s-maxage=300" in body.headers.get("cache-control", "")
     assert body.headers.get("accept-ranges") == "bytes"
 
@@ -175,6 +186,8 @@ def test_unlock_gate_and_cache_headers(client: TestClient, auth_headers: dict[st
     locked = client.get(f"/d/{cap_token}")
     assert locked.status_code == 200
     assert "Unlock file" in locked.text
+    assert "password required on origin" in locked.text
+    assert "s3cret12" not in locked.text
     assert "no-store" in locked.headers.get("cache-control", "")
     fetched = client.post(
         f"/files/{cap_token}",
