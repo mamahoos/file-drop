@@ -39,5 +39,9 @@ docker compose -f compose.infra.yml -f compose.yaml -f compose.dev.yaml up -d --
 
 ```bash
 poetry install --with dev
+poetry run ruff check app tests
+poetry run ruff format --check app tests
 poetry run poe test
 ```
+
+GitHub Actions (`CI`) runs the same gates on every pull request and on `main`.

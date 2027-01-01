@@ -3,6 +3,7 @@ from app.services.mime import sniff_mime
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"rest"
 
+
 def test_sniff_png_jpeg_pdf_zip_and_text() -> None:
     assert sniff_mime(PNG) == "image/png"
     assert sniff_mime(b"\xff\xd8\xff\xe0JFIF") == "image/jpeg"

@@ -2,12 +2,18 @@
 #  USER MODEL
 # ==========================================
 
+from __future__ import annotations
+
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from sqlalchemy import BigInteger, Enum as SQLEnum, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.database.models.file import File
 
 
 class UserRole(str, Enum):

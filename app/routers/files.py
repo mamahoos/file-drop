@@ -1,7 +1,16 @@
 from datetime import datetime
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    UploadFile,
+    status,
+)
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from starlette.responses import FileResponse as DiskFileResponse
 from fastapi.templating import Jinja2Templates
@@ -11,7 +20,12 @@ from app.config import AppConfig
 from app.core.deps import get_current_user, get_db
 from app.core.http_range import parse_bytes_range
 from app.database.models.user import User
-from app.schemas.file import DownloadLinkCreate, DownloadLinkResponse, FileResponse, FileUploadResponse
+from app.schemas.file import (
+    DownloadLinkCreate,
+    DownloadLinkResponse,
+    FileResponse,
+    FileUploadResponse,
+)
 from app.services.admin_service import AdminService
 from app.services.file_service import FileService
 
@@ -50,9 +64,13 @@ async def upload_file(
             link_options=_link_options(expires_at, max_downloads, link_password),
         )
     except PermissionError as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     await AdminService(db).record(
         request,
         "file.upload",
@@ -85,7 +103,9 @@ async def delete_file(
     try:
         await FileService(db).delete_file(current_user, file_id)
     except LookupError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
     await AdminService(db).record(
         request,
         "file.delete",
@@ -102,9 +122,13 @@ async def list_links(
     db: AsyncSession = Depends(get_db),
 ) -> list[DownloadLinkResponse]:
     try:
-        return await FileService(db).list_links(current_user, file_id, AppConfig.base_url)
+        return await FileService(db).list_links(
+            current_user, file_id, AppConfig.base_url
+        )
     except LookupError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
 
 
 @router.post("/api/files/{file_id}/links", response_model=DownloadLinkResponse)
@@ -115,9 +139,13 @@ async def create_link(
     db: AsyncSession = Depends(get_db),
 ) -> DownloadLinkResponse:
     try:
-        return await FileService(db).create_link(current_user, file_id, data, AppConfig.base_url)
+        return await FileService(db).create_link(
+            current_user, file_id, data, AppConfig.base_url
+        )
     except LookupError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
 
 
 @router.post("/api/links/{link_id}/revoke", status_code=204)
@@ -130,7 +158,9 @@ async def revoke_link(
     try:
         await FileService(db).revoke_link(current_user, link_id)
     except LookupError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
     await AdminService(db).record(
         request,
         "link.revoke",
@@ -157,7 +187,9 @@ def _wants_html(request: Request) -> bool:
     return "text/html" in accept
 
 
-def _share_copy(status: str, filename: str | None, size_label: str, remaining, needs_password: bool) -> tuple[str, str]:
+def _share_copy(
+    status: str, filename: str | None, size_label: str, remaining, needs_password: bool
+) -> tuple[str, str]:
     name = filename or "a file"
     if status == "missing":
         return "Download gate", "This link is not in the catalog. No file is attached."
@@ -166,7 +198,10 @@ def _share_copy(status: str, filename: str | None, size_label: str, remaining, n
     if status == "expired":
         return name, "This gate expired. The object is not in this page."
     if status == "exhausted":
-        return name, "This gate reached its download cap. The object is not in this page."
+        return (
+            name,
+            "This gate reached its download cap. The object is not in this page.",
+        )
     bits = [size_label]
     if remaining is not None:
         bits.append(f"{remaining} download{'s' if remaining != 1 else ''} left")
@@ -177,7 +212,9 @@ def _share_copy(status: str, filename: str | None, size_label: str, remaining, n
     return title, " · ".join(bits)
 
 
-def _gate_context(service: FileService, link, token: str, request: Request, error: str | None = None) -> dict:
+def _gate_context(
+    service: FileService, link, token: str, request: Request, error: str | None = None
+) -> dict:
     status = service.link_status(link) if link is not None else "missing"
     remaining = None
     if link is not None and link.max_downloads is not None:
@@ -186,7 +223,9 @@ def _gate_context(service: FileService, link, token: str, request: Request, erro
     filename = file.filename if file else None
     size_label = _size_label(file.size_bytes if file else None)
     needs_password = bool(link and link.link_password_hash)
-    og_title, og_description = _share_copy(status, filename, size_label, remaining, needs_password)
+    og_title, og_description = _share_copy(
+        status, filename, size_label, remaining, needs_password
+    )
     origin = str(request.base_url).rstrip("/")
     return {
         "token": token,
@@ -232,13 +271,19 @@ def _download_cache_headers(link) -> dict[str, str]:
 
 
 @router.get("/d/{token}", response_class=HTMLResponse)
-async def download_gate(token: str, request: Request, db: AsyncSession = Depends(get_db)):
+async def download_gate(
+    token: str, request: Request, db: AsyncSession = Depends(get_db)
+):
     service = FileService(db)
     link = await service.inspect_link(token)
     if link is None:
-        return _gate_response(request, _gate_context(service, None, token, request), status_code=404)
+        return _gate_response(
+            request, _gate_context(service, None, token, request), status_code=404
+        )
     if service.link_status(link) != "ok":
-        return _gate_response(request, _gate_context(service, link, token, request), status_code=410)
+        return _gate_response(
+            request, _gate_context(service, link, token, request), status_code=410
+        )
     return _gate_response(request, _gate_context(service, link, token, request))
 
 
@@ -259,7 +304,10 @@ async def download_file(
             return _gate_response(
                 request, _gate_context(service, link, token, request), status_code=code
             )
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found or link expired")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="File not found or link expired",
+        )
 
     if request.method == "POST":
         ctype = request.headers.get("content-type", "")
@@ -284,7 +332,9 @@ async def download_file(
                 ),
                 status_code=401,
             )
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Password required")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Password required"
+        )
 
     size = int(link.file.size_bytes or 0)
     try:
@@ -302,7 +352,10 @@ async def download_file(
             return _gate_response(
                 request, _gate_context(service, link, token, request), status_code=code
             )
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found or link expired")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="File not found or link expired",
+        )
 
     if service.should_count_download(range_start) and service.link_status(link) == "ok":
         await service.increment_download_count(token)
@@ -324,10 +377,14 @@ async def download_file(
 
     local = service.storage.open_path(link.file.storage_path)
     if local is not None and rng is None:
-        return DiskFileResponse(local, media_type=mime, filename=filename, headers=headers)
+        return DiskFileResponse(
+            local, media_type=mime, filename=filename, headers=headers
+        )
 
     return StreamingResponse(
-        service.storage.iter_bytes(link.file.storage_path, start if rng else None, end if rng else None),
+        service.storage.iter_bytes(
+            link.file.storage_path, start if rng else None, end if rng else None
+        ),
         status_code=status_code,
         media_type=mime,
         headers=headers,

@@ -51,10 +51,14 @@ async def me(
 
 
 @router.get("/invite/{token}", response_model=InvitePublic)
-async def preview_invite(token: str, db: AsyncSession = Depends(get_db)) -> InvitePublic:
+async def preview_invite(
+    token: str, db: AsyncSession = Depends(get_db)
+) -> InvitePublic:
     preview = await InviteService(db).public_preview(token)
     if preview is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invite not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Invite not found"
+        )
     return preview
 
 
@@ -68,9 +72,13 @@ async def accept_invite(
     try:
         user = await service.accept(data)
     except PermissionError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     await AdminService(db).record(
         request,
         "invite.accept",

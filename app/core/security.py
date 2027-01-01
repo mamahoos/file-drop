@@ -32,9 +32,7 @@ def create_access_token(
 ) -> str:
     """Create a JWT access token."""
     if expires_delta is None:
-        expires_delta = timedelta(
-            minutes=SecurityConfig.access_token_expire_minutes
-        )
+        expires_delta = timedelta(minutes=SecurityConfig.access_token_expire_minutes)
     expire = datetime.now(UTC) + expires_delta
     to_encode = {
         "exp": expire,

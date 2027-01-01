@@ -68,20 +68,32 @@ def test_analytics_staff_only(
     assert funnel["open"] >= 0
     usage = data["usage"]
     assert usage["users_active"] >= 1
-    assert usage["links"]["open"] + usage["links"]["revoked"] + usage["links"]["expired"] + usage["links"]["exhausted"] >= 1
+    assert (
+        usage["links"]["open"]
+        + usage["links"]["revoked"]
+        + usage["links"]["expired"]
+        + usage["links"]["exhausted"]
+        >= 1
+    )
     assert data["usage"]["files"] >= 1
-    assert all("token" not in row and "storage_path" not in row for row in data["top_files"])
+    assert all(
+        "token" not in row and "storage_path" not in row for row in data["top_files"]
+    )
 
     spa = client.get("/ops")
     assert spa.status_code == 200
     assert "text/html" in spa.headers.get("content-type", "")
 
-    csv_export = client.get("/api/admin/analytics/export?format=csv", headers=auth_headers)
+    csv_export = client.get(
+        "/api/admin/analytics/export?format=csv", headers=auth_headers
+    )
     assert csv_export.status_code == 200, csv_export.text
     assert "text/csv" in csv_export.headers.get("content-type", "")
     assert "section,key,value" in csv_export.text
     assert "token" not in csv_export.text.lower()
-    denied_csv = client.get("/api/admin/analytics/export?format=csv", headers=user_headers)
+    denied_csv = client.get(
+        "/api/admin/analytics/export?format=csv", headers=user_headers
+    )
     assert denied_csv.status_code == 403
 
 
@@ -111,7 +123,11 @@ def test_abuse_staff_readonly(
         assert data["block_seconds"] == BLOCK_SECONDS
         ips = [row["ip"] for row in data["redis_blocks"]]
         assert "203.0.113.9" in ips
-        ttl = next(row["ttl_seconds"] for row in data["redis_blocks"] if row["ip"] == "203.0.113.9")
+        ttl = next(
+            row["ttl_seconds"]
+            for row in data["redis_blocks"]
+            if row["ip"] == "203.0.113.9"
+        )
         assert 0 < ttl <= 90
         assert "unblock" not in snap.text.lower()
     finally:
@@ -167,8 +183,18 @@ def test_audit_log_staff_readonly(
     assert dumped.status_code == 200
     assert isinstance(dumped.json(), list)
     assert dumped.json()
-    assert client.get("/api/admin/audit/export?format=xml", headers=auth_headers).status_code == 400
-    assert client.get("/api/admin/audit/export?format=csv", headers=user_headers).status_code == 403
+    assert (
+        client.get(
+            "/api/admin/audit/export?format=xml", headers=auth_headers
+        ).status_code
+        == 400
+    )
+    assert (
+        client.get(
+            "/api/admin/audit/export?format=csv", headers=user_headers
+        ).status_code
+        == 403
+    )
 
 
 def test_people_and_invites_export(
@@ -182,7 +208,12 @@ def test_people_and_invites_export(
     assert "hashed_password" not in people.text
     assert "password" not in header
     assert "testadmin" in people.text
-    assert client.get("/api/admin/users/export?format=csv", headers=user_headers).status_code == 403
+    assert (
+        client.get(
+            "/api/admin/users/export?format=csv", headers=user_headers
+        ).status_code
+        == 403
+    )
 
     invites = client.get("/api/admin/invites/export?format=csv", headers=auth_headers)
     assert invites.status_code == 200, invites.text

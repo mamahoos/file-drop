@@ -2,8 +2,6 @@
 #  TESTS: PYDANTIC SCHEMAS
 # ==========================================
 
-import pytest
-from pydantic import ValidationError
 
 from app.database.models.user import UserRole
 from app.schemas.user import LoginRequest, UserCreate, UserResponse
@@ -37,6 +35,7 @@ def test_user_create_minimal() -> None:
 
 def test_user_response_from_attributes() -> None:
     """UserResponse can be created from model attributes."""
+
     class FakeUser:
         id = 1
         username = "test"

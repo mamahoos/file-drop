@@ -11,7 +11,9 @@ def test_open_register_removed(client: TestClient) -> None:
     assert resp.status_code in (404, 405)
 
 
-def test_me_includes_upload_policy(client: TestClient, user_headers: dict[str, str]) -> None:
+def test_me_includes_upload_policy(
+    client: TestClient, user_headers: dict[str, str]
+) -> None:
     resp = client.get("/api/auth/me", headers=user_headers)
     assert resp.status_code == 200, resp.text
     data = resp.json()
@@ -40,7 +42,9 @@ def test_login_invalid_credentials(client: TestClient) -> None:
     assert resp.status_code == 401
 
 
-def test_invite_absolute_expiry(client: TestClient, auth_headers: dict[str, str]) -> None:
+def test_invite_absolute_expiry(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
     from datetime import UTC, datetime, timedelta
 
     when = datetime.now(UTC) + timedelta(days=9)
@@ -98,7 +102,9 @@ def test_invite_flow(client: TestClient, auth_headers: dict[str, str]) -> None:
     assert row["used_by_username"] == username
 
 
-def test_superuser_cannot_patch_developer(client: TestClient, auth_headers: dict[str, str]) -> None:
+def test_superuser_cannot_patch_developer(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
     import asyncio
 
     from app.core.security import create_access_token

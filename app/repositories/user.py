@@ -4,7 +4,7 @@
 
 from sqlalchemy import select
 
-from app.database.models.user import User, UserRole
+from app.database.models.user import User
 from app.repositories.base import BaseRepository
 
 

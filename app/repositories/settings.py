@@ -16,9 +16,7 @@ class SettingsRepository(BaseRepository[Setting]):
 
     async def get_by_key(self, key: str) -> Setting | None:
         """Get setting by key."""
-        result = await self.session.execute(
-            select(Setting).where(Setting.key == key)
-        )
+        result = await self.session.execute(select(Setting).where(Setting.key == key))
         return result.scalar_one_or_none()
 
     async def get_value(self, key: str, default: str = "") -> str:
