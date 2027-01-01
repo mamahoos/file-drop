@@ -1,4 +1,5 @@
 _TEXT_BYTES = frozenset({9, 10, 13, *range(32, 127)})
+_MP4_BRANDS = frozenset({b"isom", b"iso2", b"mp41", b"mp42", b"avc1", b"dash"})
 
 
 def sniff_mime(content: bytes) -> str:
@@ -15,7 +16,7 @@ def sniff_mime(content: bytes) -> str:
         return "application/zip"
     if len(content) >= 12 and content.startswith(b"RIFF") and content[8:12] == b"WEBP":
         return "image/webp"
-    if len(content) >= 8 and content[4:8] == b"ftyp":
+    if len(content) >= 12 and content[4:8] == b"ftyp" and content[8:12] in _MP4_BRANDS:
         return "video/mp4"
     sample = content[:8192]
     if sample and all(byte in _TEXT_BYTES for byte in sample):
