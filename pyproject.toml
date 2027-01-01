@@ -57,6 +57,7 @@ dev = [
     "aiosqlite (>=0.20.0)",
     "pytest-cov (>=6.0.0)",
     "fakeredis (>=2.0.0)",
+    "httpx2 (>=2.0.0,<3.0.0)",
 ]
 
 [tool.ruff.lint.per-file-ignores]
