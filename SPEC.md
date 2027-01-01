@@ -24,7 +24,7 @@ This document is the contract for backend, UI, and compose. Do not skip UI for a
 Two files, one project name `fus`:
 
 1. `compose.infra.yml` — Redis + Garage on internal `fus_internal`.
-2. `compose.yaml` — FastAPI app. Joins `fus_internal`, `infra_db_net`, `infra_proxy_net`. Traefik labels; host from `TRAEFIK_HOST`.
+2. `compose.yaml` — FastAPI app. Joins `fus_internal`, `infra_db_net`, `infra_proxy_net`. Traefik labels; host from `TRAEFIK_HOST`. Waits for Redis healthy, Garage healthy, and `garage-init` completed.
 
 ```bash
 docker compose -f compose.infra.yml -f compose.yaml up -d
