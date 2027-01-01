@@ -32,7 +32,7 @@ docker compose -f compose.infra.yml -f compose.yaml up -d
 
 Local laptop (optional Postgres, no Traefik): `compose.dev.yaml`.
 
-App bootstrap SQL: `database/bootstrap.sql` applied against `infra-postgres` (role + database owned by the app). Secrets only from env.
+App database: `scripts/bootstrap-db.sh` against `infra-postgres` (role + database owned by the app). Secrets only from env.
 
 ## Roles
 

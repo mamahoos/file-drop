@@ -121,4 +121,4 @@ jobs:
           gh release create "${TAG}" \
             --target "${GITHUB_SHA}" \
             --title "${TAG}" \
-            --notes-file CHANGELOG.md
+            --notes-file docs/CHANGELOG.md
