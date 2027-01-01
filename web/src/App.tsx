@@ -1,4 +1,5 @@
 import { BrowserRouter, Outlet, Route, Routes } from "react-router";
+import { Button } from "@/components/ui/button";
 
 export function App() {
   return (
@@ -24,5 +25,12 @@ function Shell() {
 }
 
 function HatchHome() {
-  return <p className="hatch-line">File Drop hatch is on this origin.</p>;
+  return (
+    <div className="grid justify-items-center gap-6">
+      <p className="hatch-line">File Drop hatch is on this origin.</p>
+      <Button type="button" size="lg" className="min-h-11 px-4">
+        Open hatch
+      </Button>
+    </div>
+  );
 }

@@ -11,7 +11,12 @@ describe("hatch shell", () => {
     );
     expect(css).toContain("--ink: #070a08");
     expect(css).toContain("--patina: #4ade80");
+    expect(css).toContain("--color-primary: var(--primary)");
     expect(css).toContain("Recursive");
     expect(css).toContain("hatch-caret");
+    expect(css).not.toContain("Inter");
+    expect(css).not.toContain("Geist");
+    expect(css).not.toContain("#2563EB");
+    expect(css).not.toContain("#2563eb");
   });
 });
