@@ -99,7 +99,9 @@ def test_global_mime_fail_closed(
     assert "text/html" in spa.headers.get("content-type", "")
 
 
-def test_upload_gate_settings(client: TestClient, developer_headers: dict[str, str]) -> None:
+def test_upload_gate_settings(
+    client: TestClient, developer_headers: dict[str, str]
+) -> None:
     listed = client.get("/api/admin/settings", headers=developer_headers)
     assert listed.status_code == 200
     body = listed.json()

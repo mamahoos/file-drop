@@ -5,6 +5,7 @@ Revises:
 Create Date: 2025-03-08
 
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -33,8 +34,18 @@ def upgrade() -> None:
         sa.Column("upload_quota_count", sa.Integer(), nullable=True),
         sa.Column("uploaded_bytes", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("upload_count", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_users_username", "users", ["username"], unique=True)
@@ -48,8 +59,18 @@ def upgrade() -> None:
         sa.Column("size_bytes", sa.Integer(), nullable=False),
         sa.Column("mime_type", sa.String(128), nullable=True),
         sa.Column("uploader_id", sa.Integer(), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
         sa.ForeignKeyConstraint(["uploader_id"], ["users.id"]),
         sa.PrimaryKeyConstraint("id"),
     )
@@ -66,8 +87,18 @@ def upgrade() -> None:
         sa.Column("download_count", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("link_password_hash", sa.String(256), nullable=True),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default="true"),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
         sa.ForeignKeyConstraint(["file_id"], ["files.id"]),
         sa.PrimaryKeyConstraint("id"),
     )
@@ -82,8 +113,18 @@ def upgrade() -> None:
         sa.Column("details", sa.Text(), nullable=True),
         sa.Column("resource_type", sa.String(64), nullable=True),
         sa.Column("resource_id", sa.Integer(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_audit_logs_action", "audit_logs", ["action"])
@@ -94,8 +135,18 @@ def upgrade() -> None:
         sa.Column("key", sa.String(128), nullable=False),
         sa.Column("value", sa.Text(), nullable=False),
         sa.Column("description", sa.String(512), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_settings_key", "settings", ["key"], unique=True)
@@ -104,11 +155,18 @@ def upgrade() -> None:
         "blocked_ips",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
         sa.Column("ip_address", sa.String(45), nullable=False),
-        sa.Column("blocked_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "blocked_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
         sa.Column("reason", sa.String(256), nullable=True),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_blocked_ips_ip_address", "blocked_ips", ["ip_address"], unique=True)
+    op.create_index(
+        "ix_blocked_ips_ip_address", "blocked_ips", ["ip_address"], unique=True
+    )
 
 
 def downgrade() -> None:

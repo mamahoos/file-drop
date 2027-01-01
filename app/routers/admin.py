@@ -85,24 +85,40 @@ async def export_audit(
                 "Content-Disposition": 'attachment; filename="audit.csv"',
             },
         )
-    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="format must be csv or json")
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST, detail="format must be csv or json"
+    )
 
 
-def _staff_export(filename: str, fieldnames: tuple[str, ...] | list[str], rows: list[dict], fmt: str, service: AdminService):
+def _staff_export(
+    filename: str,
+    fieldnames: tuple[str, ...] | list[str],
+    rows: list[dict],
+    fmt: str,
+    service: AdminService,
+):
     fmt = fmt.lower().strip()
     headers = {"Cache-Control": "private, no-store"}
     if fmt == "json":
         return JSONResponse(
             rows,
-            headers={**headers, "Content-Disposition": f'attachment; filename="{filename}.json"'},
+            headers={
+                **headers,
+                "Content-Disposition": f'attachment; filename="{filename}.json"',
+            },
         )
     if fmt == "csv":
         return Response(
             content=service.as_csv(fieldnames, rows),
             media_type="text/csv; charset=utf-8",
-            headers={**headers, "Content-Disposition": f'attachment; filename="{filename}.csv"'},
+            headers={
+                **headers,
+                "Content-Disposition": f'attachment; filename="{filename}.csv"',
+            },
         )
-    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="format must be csv or json")
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST, detail="format must be csv or json"
+    )
 
 
 @router.get("/users/export")
@@ -153,7 +169,9 @@ async def update_user(
             detail="Cannot modify a developer",
         )
     if data.role == UserRole.DEVELOPER and current_user.role != UserRole.DEVELOPER:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot grant developer")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Cannot grant developer"
+        )
     if data.is_active is False and user.id == current_user.id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -227,7 +245,9 @@ async def revoke_invite(
     try:
         invite = await service.revoke(invite_id)
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     if invite is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     await AdminService(db).record(
@@ -277,12 +297,16 @@ async def set_setting(
     db: AsyncSession = Depends(get_db),
 ):
     if key not in AdminService.ALLOWED_SETTINGS:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown setting")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown setting"
+        )
     service = AdminService(db)
     try:
         value = service.normalize_setting(key, data.value)
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     setting = await service.set_setting(key, value, data.description)
     await service.record(
         request,

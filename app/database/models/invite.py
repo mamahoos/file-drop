@@ -20,9 +20,15 @@ class Invite(Base, TimestampMixin):
     upload_quota_bytes: Mapped[int | None] = mapped_column(nullable=True)
     upload_quota_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     allowed_mime_types: Mapped[str | None] = mapped_column(Text, nullable=True)
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    used_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    used_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
     is_revoked: Mapped[bool] = mapped_column(Boolean, default=False)
 
     creator = relationship("User", foreign_keys=[created_by_id])

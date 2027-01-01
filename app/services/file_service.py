@@ -70,7 +70,9 @@ class FileService:
                 return False
         return True
 
-    def to_file_response(self, file: File, *, uploader_username: str | None = None) -> FileResponse:
+    def to_file_response(
+        self, file: File, *, uploader_username: str | None = None
+    ) -> FileResponse:
         uploader = getattr(file, "uploader", None)
         name = uploader_username
         if name is None and uploader is not None:
@@ -85,7 +87,9 @@ class FileService:
             uploader_username=name,
         )
 
-    def to_link_response(self, link: DownloadLink, base_url: str) -> DownloadLinkResponse:
+    def to_link_response(
+        self, link: DownloadLink, base_url: str
+    ) -> DownloadLinkResponse:
         return DownloadLinkResponse(
             id=link.id,
             token=link.token,
@@ -124,7 +128,9 @@ class FileService:
 
         mime_type = sniff_mime(content)
         if user.role not in (UserRole.DEVELOPER, UserRole.SUPERUSER):
-            allow = effective_allowlist(user.allowed_mime_types, await self.get_global_mime())
+            allow = effective_allowlist(
+                user.allowed_mime_types, await self.get_global_mime()
+            )
             if not mime_allowed(mime_type, allow):
                 raise ValueError("File type is not allowed")
 
@@ -187,7 +193,9 @@ class FileService:
         await self.db.refresh(link)
         return self.to_link_response(link, base_url)
 
-    async def list_links(self, user: User, file_id: int, base_url: str) -> list[DownloadLinkResponse]:
+    async def list_links(
+        self, user: User, file_id: int, base_url: str
+    ) -> list[DownloadLinkResponse]:
         file = await self.file_repo.get_by_id(file_id)
         if file is None or not self.can_manage(user, file):
             raise LookupError("File not found")

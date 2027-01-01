@@ -6,7 +6,9 @@ from app.config import AppConfig
 from app.core.redis_client import get_redis
 
 
-def test_spoofed_xff_ignored_when_trust_proxy_off(client: TestClient, monkeypatch) -> None:
+def test_spoofed_xff_ignored_when_trust_proxy_off(
+    client: TestClient, monkeypatch
+) -> None:
     monkeypatch.setattr(AppConfig, "trust_proxy", False)
 
     async def _block() -> None:
@@ -27,7 +29,9 @@ def test_spoofed_xff_ignored_when_trust_proxy_off(client: TestClient, monkeypatc
         asyncio.run(_clear())
 
 
-def test_spoofed_xff_honored_when_trust_proxy_on(client: TestClient, monkeypatch) -> None:
+def test_spoofed_xff_honored_when_trust_proxy_on(
+    client: TestClient, monkeypatch
+) -> None:
     monkeypatch.setattr(AppConfig, "trust_proxy", True)
 
     async def _block() -> None:

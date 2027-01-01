@@ -11,7 +11,12 @@ from fastapi import Request
 
 from app.config import StorageConfig
 from app.core.client_ip import get_client_ip
-from app.core.limits import BLOCK_KEY_PREFIX, BLOCK_SECONDS, DEFAULT_RATE_LIMIT, LIST_CAP
+from app.core.limits import (
+    BLOCK_KEY_PREFIX,
+    BLOCK_SECONDS,
+    DEFAULT_RATE_LIMIT,
+    LIST_CAP,
+)
 from app.core.redis_client import get_redis
 from app.services.mime import parse_allowlist
 from app.database.models.audit_log import AuditLog
@@ -77,7 +82,9 @@ class AdminService:
             await self.db.execute(
                 select(
                     func.count(User.id),
-                    func.coalesce(func.sum(case((User.is_active.is_(True), 1), else_=0)), 0),
+                    func.coalesce(
+                        func.sum(case((User.is_active.is_(True), 1), else_=0)), 0
+                    ),
                 )
             )
         ).one()
@@ -136,7 +143,9 @@ class AdminService:
         downloads_sub = (
             select(
                 DownloadLink.file_id,
-                func.coalesce(func.sum(DownloadLink.download_count), 0).label("downloads"),
+                func.coalesce(func.sum(DownloadLink.download_count), 0).label(
+                    "downloads"
+                ),
                 func.count(DownloadLink.id).label("link_count"),
             )
             .group_by(DownloadLink.file_id)
@@ -297,7 +306,9 @@ class AdminService:
         user_ids = {row.user_id for row in rows if row.user_id}
         names: dict[int, str] = {}
         if user_ids:
-            result = await self.db.execute(select(User.id, User.username).where(User.id.in_(user_ids)))
+            result = await self.db.execute(
+                select(User.id, User.username).where(User.id.in_(user_ids))
+            )
             names = {uid: name for uid, name in result.all()}
         return [
             {
@@ -322,7 +333,12 @@ class AdminService:
         writer = csv.DictWriter(buf, fieldnames=list(fieldnames), extrasaction="ignore")
         writer.writeheader()
         for row in rows:
-            writer.writerow({key: "" if row.get(key) is None else row.get(key) for key in fieldnames})
+            writer.writerow(
+                {
+                    key: "" if row.get(key) is None else row.get(key)
+                    for key in fieldnames
+                }
+            )
         return buf.getvalue()
 
     def audit_csv(self, rows: list[dict]) -> str:
@@ -364,7 +380,9 @@ class AdminService:
                     "id": user.id,
                     "username": user.username,
                     "email": user.email,
-                    "role": user.role.value if hasattr(user.role, "value") else str(user.role),
+                    "role": user.role.value
+                    if hasattr(user.role, "value")
+                    else str(user.role),
                     "is_active": user.is_active,
                     "upload_quota_bytes": user.upload_quota_bytes,
                     "upload_quota_count": user.upload_quota_count,
@@ -385,12 +403,16 @@ class AdminService:
             rows.append(
                 {
                     "id": item.id,
-                    "role": item.role.value if hasattr(item.role, "value") else str(item.role),
+                    "role": item.role.value
+                    if hasattr(item.role, "value")
+                    else str(item.role),
                     "status": item.status,
                     "upload_quota_bytes": item.upload_quota_bytes,
                     "upload_quota_count": item.upload_quota_count,
                     "allowed_mime_types": item.allowed_mime_types,
-                    "expires_at": item.expires_at.isoformat() if item.expires_at else None,
+                    "expires_at": item.expires_at.isoformat()
+                    if item.expires_at
+                    else None,
                     "used_at": item.used_at.isoformat() if item.used_at else None,
                     "used_by_username": item.used_by_username,
                     "is_revoked": item.is_revoked,
@@ -439,7 +461,9 @@ class AdminService:
         self.db.add(log)
         await self.db.flush()
 
-    ALLOWED_SETTINGS = frozenset({"mime_allowlist", "allow_uploads", "max_file_size_bytes"})
+    ALLOWED_SETTINGS = frozenset(
+        {"mime_allowlist", "allow_uploads", "max_file_size_bytes"}
+    )
     DEFAULTS = {
         "mime_allowlist": None,  # filled from StorageConfig
         "allow_uploads": "true",
@@ -457,7 +481,9 @@ class AdminService:
                 raise ValueError(f"Invalid MIME rule: {part}")
             if any(ch for ch in main if not (ch.isalnum() or ch in ".-+")):
                 raise ValueError(f"Invalid MIME rule: {part}")
-            if sub != "*" and any(ch for ch in sub if not (ch.isalnum() or ch in ".-+")):
+            if sub != "*" and any(
+                ch for ch in sub if not (ch.isalnum() or ch in ".-+")
+            ):
                 raise ValueError(f"Invalid MIME rule: {part}")
             if part not in cleaned:
                 cleaned.append(part)
@@ -467,7 +493,11 @@ class AdminService:
         if key == "mime_allowlist":
             return self.normalize_mime_allowlist(raw)
         if key == "allow_uploads":
-            return "true" if str(raw).strip().lower() in {"1", "true", "yes", "on"} else "false"
+            return (
+                "true"
+                if str(raw).strip().lower() in {"1", "true", "yes", "on"}
+                else "false"
+            )
         if key == "max_file_size_bytes":
             try:
                 n = int(str(raw).strip())
@@ -489,7 +519,12 @@ class AdminService:
             stored = await self.settings_repo.get_by_key(key)
             out[key] = stored.value if stored else self.default_for(key)
             out[f"{key}_source"] = "db" if stored else "default"
-        out["allow_uploads"] = out["allow_uploads"].lower() in {"1", "true", "yes", "on"}
+        out["allow_uploads"] = out["allow_uploads"].lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
         out["max_file_size_bytes"] = int(out["max_file_size_bytes"])
         return out
 
@@ -497,7 +532,9 @@ class AdminService:
         """Get setting by key."""
         return await self.settings_repo.get_by_key(key)
 
-    async def set_setting(self, key: str, value: str, description: str | None = None) -> Setting:
+    async def set_setting(
+        self, key: str, value: str, description: str | None = None
+    ) -> Setting:
         """Create or update setting."""
         setting = await self.settings_repo.get_by_key(key)
         if setting:

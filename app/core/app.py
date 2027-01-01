@@ -34,9 +34,7 @@ file_handler = RotatingFileHandler(
 )
 file_handler.setLevel(logging.INFO)
 file_handler.setFormatter(
-    logging.Formatter(
-        "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-    )
+    logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 )
 
 logging.basicConfig(
@@ -94,7 +92,9 @@ def create_app(*, lifespan=None) -> FastAPI:
 
     static_path = Path(__file__).parent.parent / "static"
     if static_path.exists():
-        app.mount("/static", CachedStaticFiles(directory=str(static_path)), name="static")
+        app.mount(
+            "/static", CachedStaticFiles(directory=str(static_path)), name="static"
+        )
 
     templates_path = Path(__file__).parent.parent / "templates"
     if templates_path.exists():

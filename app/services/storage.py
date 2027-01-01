@@ -21,7 +21,9 @@ class ObjectStorage:
     def open_path(self, location: str) -> Path | None:
         raise NotImplementedError
 
-    def iter_bytes(self, location: str, start: int | None = None, end: int | None = None) -> Iterator[bytes]:
+    def iter_bytes(
+        self, location: str, start: int | None = None, end: int | None = None
+    ) -> Iterator[bytes]:
         raise NotImplementedError
 
     def delete(self, location: str) -> None:
@@ -56,7 +58,9 @@ class LocalStorage(ObjectStorage):
             return path
         return None
 
-    def iter_bytes(self, location: str, start: int | None = None, end: int | None = None) -> Iterator[bytes]:
+    def iter_bytes(
+        self, location: str, start: int | None = None, end: int | None = None
+    ) -> Iterator[bytes]:
         path = Path(location)
         with path.open("rb") as handle:
             if start:
@@ -124,7 +128,9 @@ class S3Storage(ObjectStorage):
             return location[len(prefix) :]
         return location
 
-    def iter_bytes(self, location: str, start: int | None = None, end: int | None = None) -> Iterator[bytes]:
+    def iter_bytes(
+        self, location: str, start: int | None = None, end: int | None = None
+    ) -> Iterator[bytes]:
         kwargs: dict = {"Bucket": self.bucket, "Key": self._key(location)}
         if start is not None:
             stop = "" if end is None else str(end)
