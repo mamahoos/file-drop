@@ -40,6 +40,25 @@ def test_login_invalid_credentials(client: TestClient) -> None:
     assert resp.status_code == 401
 
 
+def test_invite_absolute_expiry(client: TestClient, auth_headers: dict[str, str]) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    when = datetime.now(UTC) + timedelta(days=9)
+    minted = client.post(
+        "/api/admin/invites",
+        headers=auth_headers,
+        json={
+            "role": "user",
+            "expires_at": when.isoformat(),
+        },
+    )
+    assert minted.status_code == 200, minted.text
+    got = datetime.fromisoformat(minted.json()["expires_at"].replace("Z", "+00:00"))
+    if got.tzinfo is None:
+        got = got.replace(tzinfo=UTC)
+    assert abs((got - when).total_seconds()) < 2
+
+
 def test_invite_flow(client: TestClient, auth_headers: dict[str, str]) -> None:
     minted = client.post(
         "/api/admin/invites",

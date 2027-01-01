@@ -10,7 +10,8 @@ class InviteCreate(BaseModel):
     upload_quota_bytes: int | None = None
     upload_quota_count: int | None = None
     allowed_mime_types: str | None = None
-    expires_hours: int | None = Field(default=72, ge=1, le=24 * 30)
+    expires_hours: int | None = Field(default=None, ge=1, le=24 * 30)
+    expires_at: datetime | None = None
 
 
 class InviteAccept(BaseModel):

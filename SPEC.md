@@ -49,7 +49,7 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 - Login: username + password, Ghostty block caret on focus, error inline (not alert).
 - `GET /api/auth/me` includes origin policy for the SPA: `allow_uploads`, `max_file_size_bytes`, and `effective_mime_types` (personal list, else global). Empty effective list is fail-closed for ordinary uploaders. Staff still bypass MIME on the server.
 - Invite accept (`/invite/{token}`): username, password, show remaining quota/MIME of the invite **before** submit.
-- Admin **Invites**: create invite with role, quotas, MIME chips, expiry; copy relative invite URL; revoke unused; show used-by. Staff can download CSV/JSON (path, not a separate token column).
+- Admin **Invites**: create invite with role, quotas, MIME chips, expiry (hours presets or `datetime-local` / `expires_at`); copy relative invite URL; revoke unused; show used-by. Staff can download CSV/JSON (path, not a separate token column).
 - Admin **People**: list, disable, edit quotas/MIME, reset usage. Never show password hashes. Staff can download CSV/JSON (no hashes).
 - Admin **Ops**: usage (files, bytes, downloads, roles, quota pressure, link states), invite funnel (minted / open / used / revoked / expired), top files by downloads. Staff-only. No secrets, tokens, or hashes. Staff can download the snapshot CSV/JSON (`GET /api/admin/analytics/export`).
 - Admin **Ops / abuse** (read-only): live Redis IP blocks from 429s (`blocked_ip:{ip}` TTL), limiter policy (`100/minute`, 1h block). No unblock, no mute, no edit.

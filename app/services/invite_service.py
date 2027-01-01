@@ -59,8 +59,14 @@ class InviteService:
 
     async def create(self, creator: User, data: InviteCreate) -> Invite:
         expires = None
-        if data.expires_hours:
+        if data.expires_at is not None:
+            expires = data.expires_at
+            if expires.tzinfo is None:
+                expires = expires.replace(tzinfo=UTC)
+        elif data.expires_hours:
             expires = datetime.now(UTC) + timedelta(hours=data.expires_hours)
+        else:
+            expires = datetime.now(UTC) + timedelta(hours=72)
         role = data.role
         if role == UserRole.DEVELOPER and creator.role != UserRole.DEVELOPER:
             role = UserRole.USER

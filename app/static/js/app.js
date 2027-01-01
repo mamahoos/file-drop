@@ -758,6 +758,9 @@ function invitesView() {
               <button type="button" data-preset-hours="168">7d</button>
             </div>
           </label>
+          <label><span>Or pick a time</span>
+            <input type="datetime-local" name="expires_at">
+          </label>
           <button class="gold" type="submit">Mint invite</button>
           <p class="flash">${escapeHtml(state.flash)}</p>
         </form>
@@ -1183,7 +1186,8 @@ document.addEventListener("submit", async (e) => {
       const json = {
         role: raw.role,
         allowed_mime_types: raw.allowed_mime_types || null,
-        expires_hours: raw.expires_hours ? Number(raw.expires_hours) : 72,
+        expires_at: isoFromLocal(raw.expires_at) || null,
+        expires_hours: isoFromLocal(raw.expires_at) ? null : raw.expires_hours ? Number(raw.expires_hours) : 72,
         upload_quota_bytes: mbToBytes(raw.quota_mb),
         upload_quota_count: raw.upload_quota_count ? Number(raw.upload_quota_count) : null,
       };
@@ -1303,8 +1307,11 @@ document.addEventListener("click", async (e) => {
   }
   if (t.dataset.presetHours) {
     e.preventDefault();
-    const input = t.closest("form")?.querySelector('[name="expires_hours"]');
+    const form = t.closest("form");
+    const input = form?.querySelector('[name="expires_hours"]');
+    const when = form?.querySelector('[name="expires_at"]');
     if (input) input.value = t.dataset.presetHours;
+    if (when) when.value = expiryFromTtl(String(Number(t.dataset.presetHours) * 3600));
     t.closest(".quota-row")
       ?.querySelectorAll("[data-preset-hours]")
       .forEach((b) => b.classList.toggle("on", b === t));
