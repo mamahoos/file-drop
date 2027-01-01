@@ -39,6 +39,18 @@ function token() {
   return sessionStorage.getItem(tokenKey);
 }
 
+async function downloadStaff(path, filename) {
+  const res = await fetch(path, { headers: { Authorization: `Bearer ${token()}` } });
+  if (!res.ok) throw new Error("Export failed");
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
   if (token()) headers.Authorization = `Bearer ${token()}`;
@@ -611,6 +623,10 @@ function peopleView() {
       <p class="kicker">access</p>
       <h1>People</h1>
       <p class="lede">Byte cap, file cap, MIME chips. Accounts are never deleted — uncheck active to disable. Their files and links remain.</p>
+      <p class="row-actions">
+        <button type="button" data-staff-export="/api/admin/users/export?format=csv" data-staff-name="people.csv">Download CSV</button>
+        <button type="button" data-staff-export="/api/admin/users/export?format=json" data-staff-name="people.json">Download JSON</button>
+      </p>
       <p class="filter-row">
         <input id="people-q" type="search" placeholder="Filter by name or role" value="${escapeHtml(state.peopleQuery)}">
       </p>
@@ -693,6 +709,10 @@ function invitesView() {
       <section>
         <p class="kicker">issued</p>
         <h1>Invites</h1>
+        <p class="row-actions">
+          <button type="button" data-staff-export="/api/admin/invites/export?format=csv" data-staff-name="invites.csv">Download CSV</button>
+          <button type="button" data-staff-export="/api/admin/invites/export?format=json" data-staff-name="invites.json">Download JSON</button>
+        </p>
         <p class="filter-row">
           ${["open", "used", "revoked", "expired", "all"]
             .map(
@@ -1234,21 +1254,21 @@ document.addEventListener("click", async (e) => {
     await render();
   }
   if (t.dataset.auditExport) {
-    const fmt = t.dataset.auditExport;
     try {
-      const res = await fetch(`/api/admin/audit/export?format=${encodeURIComponent(fmt)}`, {
-        headers: { Authorization: `Bearer ${token()}` },
-      });
-      if (!res.ok) throw new Error("Export failed");
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `audit.${fmt}`;
-      a.click();
-      URL.revokeObjectURL(url);
+      await downloadStaff(
+        `/api/admin/audit/export?format=${encodeURIComponent(t.dataset.auditExport)}`,
+        `audit.${t.dataset.auditExport}`
+      );
     } catch (err) {
       state.auditError = err.message || "Export failed";
+      await render();
+    }
+  }
+  if (t.dataset.staffExport) {
+    try {
+      await downloadStaff(t.dataset.staffExport, t.dataset.staffName || "export.csv");
+    } catch (err) {
+      state.flash = err.message || "Export failed";
       await render();
     }
   }

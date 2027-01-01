@@ -75,6 +75,45 @@ async def export_audit(
     raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="format must be csv or json")
 
 
+def _staff_export(filename: str, fieldnames: tuple[str, ...] | list[str], rows: list[dict], fmt: str, service: AdminService):
+    fmt = fmt.lower().strip()
+    headers = {"Cache-Control": "private, no-store"}
+    if fmt == "json":
+        return JSONResponse(
+            rows,
+            headers={**headers, "Content-Disposition": f'attachment; filename="{filename}.json"'},
+        )
+    if fmt == "csv":
+        return Response(
+            content=service.as_csv(fieldnames, rows),
+            media_type="text/csv; charset=utf-8",
+            headers={**headers, "Content-Disposition": f'attachment; filename="{filename}.csv"'},
+        )
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="format must be csv or json")
+
+
+@router.get("/users/export")
+async def export_users(
+    current_user: User = Depends(get_current_superuser),
+    db: AsyncSession = Depends(get_db),
+    format: str = "csv",
+):
+    service = AdminService(db)
+    rows = await service.people_export_rows()
+    return _staff_export("people", service.PEOPLE_FIELDS, rows, format, service)
+
+
+@router.get("/invites/export")
+async def export_invites(
+    current_user: User = Depends(get_current_superuser),
+    db: AsyncSession = Depends(get_db),
+    format: str = "csv",
+):
+    service = AdminService(db)
+    rows = await service.invite_export_rows()
+    return _staff_export("invites", service.INVITE_FIELDS, rows, format, service)
+
+
 @router.get("/users", response_model=list[UserResponse])
 async def list_users(
     current_user: User = Depends(get_current_superuser),

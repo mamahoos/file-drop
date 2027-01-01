@@ -289,16 +289,90 @@ class AdminService:
             for row in rows
         ]
 
-    def audit_csv(self, rows: list[dict]) -> str:
+    def as_csv(self, fieldnames: list[str] | tuple[str, ...], rows: list[dict]) -> str:
         import csv
         from io import StringIO
 
         buf = StringIO()
-        writer = csv.DictWriter(buf, fieldnames=list(self.AUDIT_FIELDS), extrasaction="ignore")
+        writer = csv.DictWriter(buf, fieldnames=list(fieldnames), extrasaction="ignore")
         writer.writeheader()
         for row in rows:
-            writer.writerow({key: "" if row.get(key) is None else row.get(key) for key in self.AUDIT_FIELDS})
+            writer.writerow({key: "" if row.get(key) is None else row.get(key) for key in fieldnames})
         return buf.getvalue()
+
+    def audit_csv(self, rows: list[dict]) -> str:
+        return self.as_csv(self.AUDIT_FIELDS, rows)
+
+    PEOPLE_FIELDS = (
+        "id",
+        "username",
+        "email",
+        "role",
+        "is_active",
+        "upload_quota_bytes",
+        "upload_quota_count",
+        "uploaded_bytes",
+        "upload_count",
+        "allowed_mime_types",
+    )
+
+    INVITE_FIELDS = (
+        "id",
+        "role",
+        "status",
+        "upload_quota_bytes",
+        "upload_quota_count",
+        "allowed_mime_types",
+        "expires_at",
+        "used_at",
+        "used_by_username",
+        "is_revoked",
+        "invite_path",
+    )
+
+    async def people_export_rows(self) -> list[dict]:
+        users = await self.user_repo.get_all(limit=500)
+        rows = []
+        for user in users:
+            rows.append(
+                {
+                    "id": user.id,
+                    "username": user.username,
+                    "email": user.email,
+                    "role": user.role.value if hasattr(user.role, "value") else str(user.role),
+                    "is_active": user.is_active,
+                    "upload_quota_bytes": user.upload_quota_bytes,
+                    "upload_quota_count": user.upload_quota_count,
+                    "uploaded_bytes": user.uploaded_bytes,
+                    "upload_count": user.upload_count,
+                    "allowed_mime_types": user.allowed_mime_types,
+                }
+            )
+        return rows
+
+    async def invite_export_rows(self) -> list[dict]:
+        from app.services.invite_service import InviteService
+
+        service = InviteService(self.db)
+        rows = []
+        for invite in await service.list_recent():
+            item = service.to_response(invite)
+            rows.append(
+                {
+                    "id": item.id,
+                    "role": item.role.value if hasattr(item.role, "value") else str(item.role),
+                    "status": item.status,
+                    "upload_quota_bytes": item.upload_quota_bytes,
+                    "upload_quota_count": item.upload_quota_count,
+                    "allowed_mime_types": item.allowed_mime_types,
+                    "expires_at": item.expires_at.isoformat() if item.expires_at else None,
+                    "used_at": item.used_at.isoformat() if item.used_at else None,
+                    "used_by_username": item.used_by_username,
+                    "is_revoked": item.is_revoked,
+                    "invite_path": item.invite_path,
+                }
+            )
+        return rows
 
     async def record(
         self,

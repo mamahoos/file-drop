@@ -163,3 +163,28 @@ def test_audit_log_staff_readonly(
     assert dumped.json()
     assert client.get("/api/admin/audit/export?format=xml", headers=auth_headers).status_code == 400
     assert client.get("/api/admin/audit/export?format=csv", headers=user_headers).status_code == 403
+
+
+def test_people_and_invites_export(
+    client: TestClient, auth_headers: dict[str, str], user_headers: dict[str, str]
+) -> None:
+    people = client.get("/api/admin/users/export?format=csv", headers=auth_headers)
+    assert people.status_code == 200, people.text
+    assert "text/csv" in people.headers.get("content-type", "")
+    header = people.text.splitlines()[0]
+    assert "username" in header
+    assert "hashed_password" not in people.text
+    assert "password" not in header
+    assert "testadmin" in people.text
+    assert client.get("/api/admin/users/export?format=csv", headers=user_headers).status_code == 403
+
+    invites = client.get("/api/admin/invites/export?format=csv", headers=auth_headers)
+    assert invites.status_code == 200, invites.text
+    inv_header = invites.text.splitlines()[0]
+    assert inv_header.startswith("id,role,status")
+    assert ",token," not in f",{inv_header},"
+    dumped = client.get("/api/admin/invites/export?format=json", headers=auth_headers)
+    assert dumped.status_code == 200
+    assert isinstance(dumped.json(), list)
+    assert all("token" not in row for row in dumped.json())
+    assert all("hashed_password" not in row for row in dumped.json())

@@ -48,8 +48,8 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 
 - Login: username + password, Ghostty block caret on focus, error inline (not alert).
 - Invite accept (`/invite/{token}`): username, password, show remaining quota/MIME of the invite **before** submit.
-- Admin **Invites**: create invite with role, quotas, MIME chips, expiry; copy relative invite URL; revoke unused; show used-by.
-- Admin **People**: list, disable, edit quotas/MIME, reset usage. Never show password hashes.
+- Admin **Invites**: create invite with role, quotas, MIME chips, expiry; copy relative invite URL; revoke unused; show used-by. Staff can download CSV/JSON (path, not a separate token column).
+- Admin **People**: list, disable, edit quotas/MIME, reset usage. Never show password hashes. Staff can download CSV/JSON (no hashes).
 - Admin **Ops**: usage (files, bytes, downloads, roles, quota pressure, link states), invite funnel (minted / open / used / revoked / expired), top files by downloads. Staff-only. No secrets, tokens, or hashes.
 - Admin **Ops / abuse** (read-only): live Redis IP blocks from 429s (`blocked_ip:{ip}` TTL), limiter policy (`100/minute`, 1h block). No unblock, no mute, no edit.
 - Admin **Ops / audit** (read-only): recent staff and auth events (login, invite mint/revoke/accept, user updates, upload/delete/revoke). No passwords, tokens, or file bytes. Staff can download CSV or JSON (`GET /api/admin/audit/export`).
