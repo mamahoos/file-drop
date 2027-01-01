@@ -1,6 +1,8 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.services.mime import optional_mime_allowlist
 
 from app.database.models.user import UserRole
 
@@ -12,6 +14,11 @@ class InviteCreate(BaseModel):
     allowed_mime_types: str | None = None
     expires_hours: int | None = Field(default=None, ge=1, le=24 * 30)
     expires_at: datetime | None = None
+
+    @field_validator("allowed_mime_types")
+    @classmethod
+    def _mime(cls, value: str | None) -> str | None:
+        return optional_mime_allowlist(value)
 
 
 class InviteAccept(BaseModel):

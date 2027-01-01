@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="dark">
-    <meta name="theme-color" content="#020603">
+    <meta name="theme-color" content="#070a08">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ og_title }}</title>
     <meta property="og:type" content="website">
@@ -13,53 +13,63 @@
     <meta property="og:image" content="{{ og_image }}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="FUS">
+    <meta property="og:image:alt" content="File Drop">
     <meta property="og:url" content="{{ canonical }}">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ og_title }}">
     <meta name="twitter:description" content="{{ og_description }}">
     <meta name="twitter:image" content="{{ og_image }}">
-    <link rel="stylesheet" href="/static/css/theme.css">
+    <link rel="stylesheet" href="/static/css/unlock.css?v=hatch-dead">
 </head>
 <body>
-    <div class="scan" aria-hidden="true"></div>
-    <main class="gate">
-        <p class="kicker">download gate</p>
-        {% if status == 'missing' %}
-        <h1>Link not found</h1>
-        <p class="lede">This token is not in the catalog. It was never minted, or the path is wrong.</p>
-        {% elif status == 'revoked' %}
-        <h1>Link revoked</h1>
-        <p class="lede">{% if filename %}<strong>{{ filename }}</strong> is still stored.{% else %}The file is still stored.{% endif %} The owner turned this gate off. Ask them for a new path.</p>
-        <span class="pill revoked">revoked</span>
-        {% elif status == 'expired' %}
-        <h1>Link expired</h1>
-        <p class="lede">{% if filename %}<strong>{{ filename }}</strong> — {% endif %}the clock on this token ran out.</p>
-        <span class="pill expired">expired</span>
-        {% elif status == 'exhausted' %}
-        <h1>Download limit reached</h1>
-        <p class="lede">{% if filename %}<strong>{{ filename }}</strong> — {% endif %}this gate allowed a fixed number of fetches.</p>
-        <span class="pill expired">exhausted</span>
-        {% elif needs_password %}
-        <h1>Unlock file</h1>
-        {% if filename %}<p class="filename">{{ filename }}</p>{% endif %}
-        <p class="hint">{{ size_label }}{% if remaining is not none %} · {{ remaining }} download{{ 's' if remaining != 1 else '' }} left{% endif %}</p>
-        <p class="lede">Password is checked on the origin. This page is not cached. File bytes are not in this HTML.</p>
-        <form class="stack" method="post" action="/files/{{ token }}">
-            <label>
-                <span>Password</span>
-                <input type="password" name="password" required autocomplete="off" autofocus>
-            </label>
-            {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-            <button class="gold" type="submit">Download</button>
-        </form>
-        {% else %}
-        <h1>Ready to fetch</h1>
-        {% if filename %}<p class="filename">{{ filename }}</p>{% endif %}
-        <p class="hint">{{ size_label }}{% if remaining is not none %} · {{ remaining }} download{{ 's' if remaining != 1 else '' }} left{% endif %}</p>
-        <p class="lede">Attachment from this origin. File bytes are not embedded in this share page.</p>
-        <a class="btn gold" href="/files/{{ token }}">Download</a>
-        {% endif %}
+    <a class="skip-link" href="#main">Skip to content</a>
+    <main id="main" class="unlock-stage{% if status != 'ok' %} is-dead{% endif %}">
+        <section class="unlock-card" aria-labelledby="gate-heading"{% if status != 'ok' %} role="status"{% endif %}>
+            <header class="unlock-copy">
+                <p class="unlock-kicker">File Drop</p>
+                {% if status == 'missing' %}
+                <h1 id="gate-heading">Link not found</h1>
+                <p class="lede">This path is not in the catalog. Ask the sender for a new link.</p>
+                {% elif status == 'revoked' %}
+                <h1 id="gate-heading">Link revoked</h1>
+                {% if filename %}<p class="filename">{{ filename }}</p>{% endif %}
+                <p class="lede">The owner turned this gate off. The file may still be stored.</p>
+                <span class="pill">revoked</span>
+                {% elif status == 'expired' %}
+                <h1 id="gate-heading">Link expired</h1>
+                {% if filename %}<p class="filename">{{ filename }}</p>{% endif %}
+                <p class="lede">The clock on this token ran out. Ask the owner to mint another path.</p>
+                <span class="pill">expired</span>
+                {% elif status == 'exhausted' %}
+                <h1 id="gate-heading">Limit reached</h1>
+                {% if filename %}<p class="filename">{{ filename }}</p>{% endif %}
+                <p class="lede">This gate already used its allowed downloads.</p>
+                <span class="pill">exhausted</span>
+                {% elif needs_password %}
+                <h1 id="gate-heading">Unlock file</h1>
+                {% if filename %}<p class="filename">{{ filename }}</p>{% endif %}
+                <p class="hint">{{ size_label }}{% if remaining is not none %} · {{ remaining }} download{{ 's' if remaining != 1 else '' }} left{% endif %}</p>
+                <p class="lede">Password is checked on the origin. This page is not cached. File bytes are not in this HTML.</p>
+                {% else %}
+                <h1 id="gate-heading">Ready to fetch</h1>
+                {% if filename %}<p class="filename">{{ filename }}</p>{% endif %}
+                <p class="hint">{{ size_label }}{% if remaining is not none %} · {{ remaining }} download{{ 's' if remaining != 1 else '' }} left{% endif %}</p>
+                <p class="lede">Attachment from this origin. File bytes are not embedded in this share page.</p>
+                {% endif %}
+            </header>
+            {% if status == 'ok' and needs_password %}
+            <form class="stack" method="post" action="/files/{{ token }}">
+                <label class="field">
+                    <span>Password</span>
+                    <input type="password" name="password" required autocomplete="off" autofocus>
+                </label>
+                {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+                <button class="cta" type="submit">Download</button>
+            </form>
+            {% elif status == 'ok' %}
+            <a class="cta" href="/files/{{ token }}">Download</a>
+            {% endif %}
+        </section>
     </main>
 </body>
 </html>

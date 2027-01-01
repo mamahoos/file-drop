@@ -2,7 +2,7 @@
 #  SERVICE LAYER: ADMIN PANEL
 # ==========================================
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,7 +18,8 @@ from app.core.limits import (
     LIST_CAP,
 )
 from app.core.redis_client import get_redis
-from app.services.mime import parse_allowlist
+from app.services.mime import normalize_mime_allowlist
+from app.services.series import fill_daily_series
 from app.database.models.audit_log import AuditLog
 from app.database.models.blocked_ip import BlockedIP
 from app.database.models.file import DownloadLink, File
@@ -213,6 +214,20 @@ class AdminService:
             "blocked_ips": blocked_ips,
             "links": links,
         }
+        start = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(
+            days=13
+        )
+        upload_rows = await self.db.execute(
+            select(File.created_at, File.size_bytes).where(File.created_at >= start)
+        )
+        by_day: dict[str, tuple[int, int]] = {}
+        for stamp, nbytes in upload_rows.all():
+            if stamp is None:
+                continue
+            aware = stamp if stamp.tzinfo else stamp.replace(tzinfo=UTC)
+            key = aware.astimezone(UTC).date().isoformat()
+            files, total = by_day.get(key, (0, 0))
+            by_day[key] = (files + 1, total + int(nbytes or 0))
         return {
             "total_files": total_files,
             "total_storage_bytes": total_bytes,
@@ -225,6 +240,9 @@ class AdminService:
                 "minted": minted,
                 "conversion_pct": conversion_pct,
                 **funnel,
+            },
+            "series": {
+                "uploads": fill_daily_series(now=now, days=14, by_day=by_day),
             },
         }
 
@@ -476,23 +494,7 @@ class AdminService:
     }
 
     def normalize_mime_allowlist(self, raw: str) -> str:
-        parts = parse_allowlist(raw)
-        cleaned: list[str] = []
-        for part in parts:
-            if part.count("/") != 1:
-                raise ValueError(f"Invalid MIME rule: {part}")
-            main, sub = part.split("/", 1)
-            if not main or not sub:
-                raise ValueError(f"Invalid MIME rule: {part}")
-            if any(ch for ch in main if not (ch.isalnum() or ch in ".-+")):
-                raise ValueError(f"Invalid MIME rule: {part}")
-            if sub != "*" and any(
-                ch for ch in sub if not (ch.isalnum() or ch in ".-+")
-            ):
-                raise ValueError(f"Invalid MIME rule: {part}")
-            if part not in cleaned:
-                cleaned.append(part)
-        return ",".join(cleaned)
+        return normalize_mime_allowlist(raw)
 
     def normalize_setting(self, key: str, raw: str) -> str:
         if key == "mime_allowlist":

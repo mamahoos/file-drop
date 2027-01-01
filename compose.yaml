@@ -7,6 +7,7 @@ include:
   - compose/redis.yaml
   - compose/garage.yaml
   - compose/app.yaml
+  - compose/web.yaml
 
 networks:
   fus_internal:

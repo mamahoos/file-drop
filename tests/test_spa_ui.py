@@ -46,3 +46,22 @@ def test_html_shells_fit_phone_chrome(client: TestClient) -> None:
     assert 'color-scheme" content="dark"' in APP_HTML
     assert "viewport-fit=cover" in UNLOCK
     assert 'color-scheme" content="dark"' in UNLOCK
+
+
+def test_unlock_gate_uses_hatch_not_ghostty() -> None:
+    css = (ROOT / "app/static/css/unlock.css").read_text()
+    assert "/static/css/unlock.css" in UNLOCK
+    assert "theme.css" not in UNLOCK
+    assert 'class="scan"' not in UNLOCK
+    assert "Skip to content" in UNLOCK
+    assert "--patina: #4ade80" in css
+    assert "--ink: #070a08" in css
+    assert "--paper: #c5dcc8" in css
+    assert "JetBrains" not in css
+    assert "min-height: 2.75rem" in css
+    assert "prefers-reduced-motion" in css
+    assert "unlock-card" in UNLOCK
+    assert "is-dead" in UNLOCK
+    assert ".unlock-stage.is-dead" in css
+    assert "text-wrap: balance" in css
+    assert "justify-content: center" in css

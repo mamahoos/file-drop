@@ -1,8 +1,8 @@
 # File drop
 
-Invite-only origin for files you meant to share. Ghostty-green English UI, Garage S3, quotas, sniffed MIME, own-files isolation, and download links with TTL, password, and max downloads.
+Invite-only origin for files you meant to share. Hatch React UI behind Traefik, Garage S3, quotas, sniffed MIME, own-files isolation, and download links with TTL, password, and max downloads.
 
-[SPEC](docs/SPEC.md) is the contract. Hostnames and secrets stay in env, not git. Image: `ghcr.io/mamahoos/file-drop`.
+[SPEC](docs/SPEC.md) is the product contract. The UI fork lives in [spec/capability-map.md](spec/capability-map.md). Hostnames and secrets stay in env, not git. Image: `ghcr.io/mamahoos/file-drop`.
 
 ## Laptop
 
@@ -34,7 +34,8 @@ One service per file under `compose/`. Overlays pick the edge and the database.
 
 | File | What it is |
 |------|------------|
-| `compose.yaml` | App + Redis + Garage on `fus_internal` |
+| `compose.yaml` | App + web + Redis + Garage on `fus_internal` |
+| `compose/web.yaml` | Vite build served by static-web-server |
 | `compose/app.yaml` | FastAPI image, healthcheck, Traefik labels |
 | `compose/redis.yaml` | Redis 32MB LRU |
 | `compose/garage.yaml` | Single-node Garage + init (1G layout) |

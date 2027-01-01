@@ -76,6 +76,10 @@ def test_analytics_staff_only(
         >= 1
     )
     assert data["usage"]["files"] >= 1
+    uploads = data["series"]["uploads"]
+    assert len(uploads) == 14
+    assert uploads[-1]["files"] >= 1
+    assert "day" in uploads[0]
     assert all(
         "token" not in row and "storage_path" not in row for row in data["top_files"]
     )

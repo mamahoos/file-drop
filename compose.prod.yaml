@@ -14,10 +14,26 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=infra_proxy_net
-      - traefik.http.routers.fus.rule=Host(`${TRAEFIK_HOST:?set TRAEFIK_HOST}`)
-      - traefik.http.routers.fus.entrypoints=web
-      - traefik.http.routers.fus.middlewares=security-headers@file
-      - traefik.http.services.fus.loadbalancer.server.port=8000
+      - traefik.http.routers.fus-api.rule=Host(`${TRAEFIK_HOST:?set TRAEFIK_HOST}`) && PathPrefix(`/api`) || Host(`${TRAEFIK_HOST:?set TRAEFIK_HOST}`) && PathPrefix(`/healthz`) || Host(`${TRAEFIK_HOST:?set TRAEFIK_HOST}`) && PathPrefix(`/static`) || Host(`${TRAEFIK_HOST:?set TRAEFIK_HOST}`) && PathPrefix(`/d`) || Host(`${TRAEFIK_HOST:?set TRAEFIK_HOST}`) && PathPrefix(`/files`)
+      - traefik.http.routers.fus-api.entrypoints=web
+      - traefik.http.routers.fus-api.priority=20
+      - traefik.http.routers.fus-api.service=fus-api
+      - traefik.http.routers.fus-api.middlewares=security-headers@file
+      - traefik.http.services.fus-api.loadbalancer.server.port=8000
+  web:
+    networks:
+      - fus_internal
+      - infra_proxy_net
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=infra_proxy_net
+      - traefik.http.routers.fus-web.rule=Host(`${TRAEFIK_HOST:?set TRAEFIK_HOST}`)
+      - traefik.http.routers.fus-web.entrypoints=web
+      - traefik.http.routers.fus-web.priority=10
+      - traefik.http.routers.fus-web.service=fus-web
+      - traefik.http.middlewares.fus-web-nocache.headers.customResponseHeaders.Cache-Control=no-store
+      - traefik.http.routers.fus-web.middlewares=security-headers@file,fus-web-nocache
+      - traefik.http.services.fus-web.loadbalancer.server.port=80
 
 networks:
   fus_internal:

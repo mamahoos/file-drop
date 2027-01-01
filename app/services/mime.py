@@ -24,10 +24,60 @@ def sniff_mime(content: bytes) -> str:
     return "application/octet-stream"
 
 
+_MIME_TOKEN_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789.-+")
+_FORBIDDEN_MIME = frozenset(
+    {
+        "application/octet-stream",
+        "application/*",
+        "*/*",
+        "text/html",
+        "text/javascript",
+        "application/javascript",
+        "application/x-javascript",
+        "application/xhtml+xml",
+        "image/svg+xml",
+        "application/x-msdownload",
+        "application/x-dosexec",
+    }
+)
+_MAX_MIME_RULES = 32
+_MAX_MIME_TOKEN = 64
+
+
 def parse_allowlist(raw: str | None) -> list[str]:
     if not raw:
         return []
     return [part.strip().lower() for part in raw.split(",") if part.strip()]
+
+
+def normalize_mime_allowlist(raw: str) -> str:
+    parts = parse_allowlist(raw)
+    if len(parts) > _MAX_MIME_RULES:
+        raise ValueError("Too many MIME rules")
+    cleaned: list[str] = []
+    for part in parts:
+        if part in _FORBIDDEN_MIME:
+            raise ValueError(f"Rejected MIME rule: {part}")
+        if part.count("/") != 1 or len(part) > _MAX_MIME_TOKEN:
+            raise ValueError(f"Invalid MIME rule: {part}")
+        main, sub = part.split("/", 1)
+        if not main or not sub:
+            raise ValueError(f"Invalid MIME rule: {part}")
+        if main == "*" or (sub == "*" and main == "application"):
+            raise ValueError(f"Rejected MIME rule: {part}")
+        if any(ch not in _MIME_TOKEN_CHARS for ch in main):
+            raise ValueError(f"Invalid MIME rule: {part}")
+        if sub != "*" and any(ch not in _MIME_TOKEN_CHARS for ch in sub):
+            raise ValueError(f"Invalid MIME rule: {part}")
+        if part not in cleaned:
+            cleaned.append(part)
+    return ",".join(cleaned)
+
+
+def optional_mime_allowlist(raw: str | None) -> str | None:
+    if raw is None or not str(raw).strip():
+        return None
+    return normalize_mime_allowlist(raw) or None
 
 
 def mime_allowed(mime: str | None, allowlist: list[str]) -> bool:
