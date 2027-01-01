@@ -31,3 +31,8 @@ jobs:
         run: poetry run ruff format --check app tests
       - name: Pytest
         run: poetry run pytest -q
+      - name: pip-audit lockfile
+        run: |
+          pip install pip-audit
+          python scripts/poetry_lock_reqs.py poetry.lock > /tmp/fus-lock-reqs.txt
+          pip-audit --disable-pip --no-deps --progress-spinner off -r /tmp/fus-lock-reqs.txt
