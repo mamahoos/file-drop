@@ -219,6 +219,31 @@ class AdminService:
             },
         }
 
+    ANALYTICS_FIELDS = ("section", "key", "value")
+
+    def analytics_export_rows(self, payload: dict) -> list[dict]:
+        rows: list[dict] = []
+
+        def walk(section: str, obj, prefix: str = "") -> None:
+            if isinstance(obj, dict):
+                for key, value in obj.items():
+                    next_prefix = f"{prefix}{key}." if prefix else f"{key}."
+                    walk(section, value, next_prefix)
+                return
+            rows.append({"section": section, "key": prefix.rstrip("."), "value": obj})
+
+        walk("usage", payload.get("usage") or {})
+        walk("invite_funnel", payload.get("invite_funnel") or {})
+        for item in payload.get("top_files") or []:
+            rows.append(
+                {
+                    "section": "top_file",
+                    "key": item.get("filename"),
+                    "value": item.get("downloads"),
+                }
+            )
+        return rows
+
     async def list_abuse(self) -> dict:
         redis_blocks: list[dict] = []
         limiter_key_count = 0

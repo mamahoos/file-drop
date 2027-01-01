@@ -131,8 +131,8 @@ function loginView(error = "") {
       <h1>Sign in</h1>
       <p class="lede">Accounts are invite-only. Ask an admin for a link.</p>
       <form id="login" class="stack">
-        <label><span>Username</span><input name="username" required autocomplete="username"></label>
-        <label><span>Password</span><input name="password" type="password" required autocomplete="current-password"></label>
+        <label><span>Username</span><input class="block-caret" name="username" required autocomplete="username"></label>
+        <label><span>Password</span><input class="block-caret" name="password" type="password" required autocomplete="current-password"></label>
         ${error ? `<p class="error">${error}</p>` : ""}
         <button class="gold" type="submit">Enter</button>
       </form>
@@ -158,8 +158,8 @@ function inviteView(preview, error = "") {
       ${
         preview.valid
           ? `<form id="accept" class="stack" style="margin-top:1rem">
-              <label><span>Username</span><input name="username" required></label>
-              <label><span>Password (8+)</span><input name="password" type="password" required minlength="8"></label>
+              <label><span>Username</span><input class="block-caret" name="username" required></label>
+              <label><span>Password (8+)</span><input class="block-caret" name="password" type="password" required minlength="8"></label>
               ${error ? `<p class="error">${error}</p>` : ""}
               <button class="gold" type="submit">Create account</button>
             </form>`
@@ -212,11 +212,14 @@ function refuseReason(file) {
   return "";
 }
 
-function paintUploadProgress(pct, name) {
+function paintUploadProgress(pct, name, loaded, total) {
   const bar = document.getElementById("upload-progress");
   const label = document.getElementById("upload-progress-label");
   if (bar) bar.style.width = `${pct}%`;
-  if (label) label.textContent = `${name} · ${pct}%`;
+  if (label) {
+    const bytes = loaded != null && total != null ? `${fmtBytes(loaded)} / ${fmtBytes(total)} · ` : "";
+    label.textContent = `${name} · ${bytes}${pct}%`;
+  }
 }
 
 function postFile(body, onProgress) {
@@ -226,7 +229,11 @@ function postFile(body, onProgress) {
     if (token()) xhr.setRequestHeader("Authorization", `Bearer ${token()}`);
     xhr.upload.onprogress = (ev) => {
       if (!ev.lengthComputable) return;
-      onProgress(Math.max(0, Math.min(100, Math.round((100 * ev.loaded) / ev.total))));
+      onProgress(
+        Math.max(0, Math.min(100, Math.round((100 * ev.loaded) / ev.total))),
+        ev.loaded,
+        ev.total
+      );
     };
     xhr.onload = () => {
       let data = {};
@@ -273,9 +280,9 @@ async function startUpload(file, preface) {
   state.noticeOk = true;
   await render();
   try {
-    const result = await postFile(body, (pct) => {
+    const result = await postFile(body, (pct, loaded, total) => {
       state.uploadPct = pct;
-      paintUploadProgress(pct, file.name);
+      paintUploadProgress(pct, file.name, loaded, total);
     });
     state.lastLink = {
       token: result.download_link.token,
@@ -476,7 +483,8 @@ function libraryView() {
     (f) =>
       !q ||
       f.filename.toLowerCase().includes(q) ||
-      (f.mime_type || "").toLowerCase().includes(q)
+      (f.mime_type || "").toLowerCase().includes(q) ||
+      (f.uploader_username || "").toLowerCase().includes(q)
   );
   const cards = list
     .map((f) => {
@@ -938,6 +946,10 @@ function analyticsView() {
       <p class="kicker">ops</p>
       <h1>Analytics</h1>
       <p class="lede">Live counts from origin. No tokens, hashes, or object keys. Quota-hot means ≥80% of a byte cap.</p>
+      <p class="row-actions">
+        <button type="button" data-staff-export="/api/admin/analytics/export?format=csv" data-staff-name="analytics.csv">Download CSV</button>
+        <button type="button" data-staff-export="/api/admin/analytics/export?format=json" data-staff-name="analytics.json">Download JSON</button>
+      </p>
       ${stack}
       ${abuseCard()}
       ${auditCard()}

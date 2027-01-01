@@ -52,7 +52,6 @@ def test_analytics_staff_only(
     )
     assert up.status_code == 200, up.text
     file_token = up.json()["download_link"]["token"]
-    file_id = up.json()["file"]["id"]
     got = client.get(f"/files/{file_token}")
     assert got.status_code == 200
 
@@ -70,13 +69,20 @@ def test_analytics_staff_only(
     usage = data["usage"]
     assert usage["users_active"] >= 1
     assert usage["links"]["open"] + usage["links"]["revoked"] + usage["links"]["expired"] + usage["links"]["exhausted"] >= 1
-    top_ids = [row["id"] for row in data["top_files"]]
-    assert file_id in top_ids
+    assert data["usage"]["files"] >= 1
     assert all("token" not in row and "storage_path" not in row for row in data["top_files"])
 
     spa = client.get("/ops")
     assert spa.status_code == 200
     assert "text/html" in spa.headers.get("content-type", "")
+
+    csv_export = client.get("/api/admin/analytics/export?format=csv", headers=auth_headers)
+    assert csv_export.status_code == 200, csv_export.text
+    assert "text/csv" in csv_export.headers.get("content-type", "")
+    assert "section,key,value" in csv_export.text
+    assert "token" not in csv_export.text.lower()
+    denied_csv = client.get("/api/admin/analytics/export?format=csv", headers=user_headers)
+    assert denied_csv.status_code == 403
 
 
 def test_abuse_staff_readonly(

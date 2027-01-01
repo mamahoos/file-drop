@@ -24,6 +24,18 @@ async def get_analytics(
     return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})
 
 
+@router.get("/analytics/export")
+async def export_analytics(
+    current_user: User = Depends(get_current_superuser),
+    db: AsyncSession = Depends(get_db),
+    format: str = "csv",
+):
+    service = AdminService(db)
+    payload = await service.get_analytics()
+    rows = service.analytics_export_rows(payload)
+    return _staff_export("analytics", service.ANALYTICS_FIELDS, rows, format, service)
+
+
 @router.get("/abuse")
 async def list_abuse(
     current_user: User = Depends(get_current_superuser),

@@ -20,6 +20,9 @@ def test_drop_script_has_progress_and_drop_errors(client: TestClient) -> None:
     assert "Folders are not accepted" in text
     assert "One file at a time" in text
     assert "Empty files are not stored" in text
+    assert "ev.loaded" in text
+    assert "fmtBytes(loaded)" in text
+    assert "block-caret" in text
     assert "datetime-local" in text
     assert "Uploads are currently disabled" in text
     assert "fail closed" in text
@@ -92,6 +95,49 @@ def test_own_files_and_quota(client: TestClient, user_headers: dict[str, str], a
         files={"file": ("x.bin", io.BytesIO(b"abc"), "application/octet-stream")},
     )
     assert bad_type.status_code == 400
+
+
+def test_download_range_and_json_password(client: TestClient, auth_headers: dict[str, str]) -> None:
+    payload = b"0123456789abcdef"
+    up = client.post(
+        "/api/files",
+        headers=auth_headers,
+        data={"max_downloads": "1", "link_password": "s3cret12"},
+        files={"file": ("range.bin", io.BytesIO(payload), "application/octet-stream")},
+    )
+    assert up.status_code == 200, up.text
+    token = up.json()["download_link"]["token"]
+
+    denied = client.post(f"/files/{token}", json={"password": "nope"})
+    assert denied.status_code == 401
+
+    first = client.post(
+        f"/files/{token}",
+        json={"password": "s3cret12"},
+        headers={"Range": "bytes=0-4"},
+    )
+    assert first.status_code == 206, first.text
+    assert first.content == b"01234"
+    assert first.headers.get("content-range") == "bytes 0-4/16"
+    assert first.headers.get("accept-ranges") == "bytes"
+
+    rest = client.post(
+        f"/files/{token}",
+        json={"password": "s3cret12"},
+        headers={"Range": "bytes=5-15"},
+    )
+    assert rest.status_code == 206, rest.text
+    assert rest.content == payload[5:]
+
+    again = client.post(f"/files/{token}", json={"password": "s3cret12"})
+    assert again.status_code == 404
+
+    bad = client.post(
+        f"/files/{token}",
+        json={"password": "s3cret12"},
+        headers={"Range": "bytes=99-120"},
+    )
+    assert bad.status_code in (404, 416)
 
 
 def test_download_invalid_token(client: TestClient) -> None:

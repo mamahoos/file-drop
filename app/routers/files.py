@@ -2,13 +2,14 @@ from datetime import datetime
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from starlette.responses import FileResponse as DiskFileResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import AppConfig
 from app.core.deps import get_current_user, get_db
+from app.core.http_range import parse_bytes_range
 from app.database.models.user import User
 from app.schemas.file import DownloadLinkCreate, DownloadLinkResponse, FileResponse, FileUploadResponse
 from app.services.admin_service import AdminService
@@ -251,7 +252,8 @@ async def download_file(
 ):
     service = FileService(db)
     link = await service.inspect_link(token)
-    if link is None or service.link_status(link) != "ok":
+    gate_status = service.link_status(link) if link is not None else "missing"
+    if link is None or gate_status in ("revoked", "expired", "missing"):
         if _wants_html(request):
             code = 404 if link is None else 410
             return _gate_response(
@@ -260,8 +262,14 @@ async def download_file(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found or link expired")
 
     if request.method == "POST":
-        form = await request.form()
-        password = str(form.get("password") or "") or password
+        ctype = request.headers.get("content-type", "")
+        if "application/json" in ctype:
+            body = await request.json()
+            if isinstance(body, dict):
+                password = str(body.get("password") or "") or password
+        else:
+            form = await request.form()
+            password = str(form.get("password") or "") or password
 
     if not service.password_ok(link, password):
         if _wants_html(request):
@@ -278,7 +286,27 @@ async def download_file(
             )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Password required")
 
-    await service.increment_download_count(token)
+    size = int(link.file.size_bytes or 0)
+    try:
+        rng = parse_bytes_range(request.headers.get("range"), size)
+    except ValueError:
+        return Response(
+            status_code=status.HTTP_416_RANGE_NOT_SATISFIABLE,
+            headers={"Content-Range": f"bytes */{size}", "Accept-Ranges": "bytes"},
+        )
+
+    range_start = None if rng is None else rng[0]
+    if not service.may_download(link, range_start):
+        if _wants_html(request):
+            code = 404 if link is None else 410
+            return _gate_response(
+                request, _gate_context(service, link, token, request), status_code=code
+            )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found or link expired")
+
+    if service.should_count_download(range_start) and service.link_status(link) == "ok":
+        await service.increment_download_count(token)
+
     filename = link.file.filename
     mime = link.file.mime_type or "application/octet-stream"
     disposition = f"attachment; filename*=UTF-8''{quote(filename)}"
@@ -287,12 +315,20 @@ async def download_file(
         **_download_cache_headers(link),
     }
 
+    start = 0 if rng is None else rng[0]
+    end = size - 1 if rng is None else rng[1]
+    status_code = 200 if rng is None else 206
+    if rng is not None:
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+    headers["Content-Length"] = str(end - start + 1)
+
     local = service.storage.open_path(link.file.storage_path)
-    if local is not None:
+    if local is not None and rng is None:
         return DiskFileResponse(local, media_type=mime, filename=filename, headers=headers)
 
     return StreamingResponse(
-        service.storage.iter_bytes(link.file.storage_path),
+        service.storage.iter_bytes(link.file.storage_path, start if rng else None, end if rng else None),
+        status_code=status_code,
         media_type=mime,
         headers=headers,
     )

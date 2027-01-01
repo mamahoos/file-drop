@@ -216,6 +216,23 @@ class FileService:
     async def inspect_link(self, token: str) -> DownloadLink | None:
         return await self.link_repo.get_by_token(token)
 
+    def may_download(self, link: DownloadLink, range_start: int | None) -> bool:
+        """Follow-on Range requests may finish a counted download after the cap."""
+        status = self.link_status(link)
+        if status == "ok":
+            return True
+        if (
+            status == "exhausted"
+            and range_start is not None
+            and range_start > 0
+            and link.download_count > 0
+        ):
+            return True
+        return False
+
+    def should_count_download(self, range_start: int | None) -> bool:
+        return range_start is None or range_start == 0
+
     def link_status(self, link: DownloadLink) -> str:
         if not link.is_active:
             return "revoked"
