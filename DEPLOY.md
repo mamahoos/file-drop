@@ -1,6 +1,6 @@
 # Deploy
 
-This app does not run its own Postgres or Traefik. Those live in `infra-postgres` and `infra-traefik`. TLS is expected to terminate in front of Traefik.
+This app does not run its own Postgres or Traefik. Those live in `infra-postgres` and `infra-traefik`. TLS is expected to terminate in front of Traefik. Prod compose sets `TRUST_PROXY=true`; the laptop overlay sets it false so spoofed `X-Forwarded-For` cannot drive IP blocks.
 
 ## On the server
 

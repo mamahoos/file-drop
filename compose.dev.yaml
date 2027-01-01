@@ -9,6 +9,7 @@ services:
     environment:
       POSTGRES_HOST: db
       BASE_URL: http://127.0.0.1:8000
+      TRUST_PROXY: "false"
     depends_on:
       db:
         condition: service_healthy
