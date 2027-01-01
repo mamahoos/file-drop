@@ -16,6 +16,7 @@ def test_web_css_keeps_hatch_tokens_not_saas_blue() -> None:
     assert "Inter" not in css
     assert "#2563EB" not in css
     assert '@import "tailwindcss"' in css
+    assert "max(4rem, 12vw)" not in css
 
 
 def test_web_invite_route_and_gate_proxy_exist() -> None:

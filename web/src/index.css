@@ -310,15 +310,7 @@ main:has(.app-shell) {
 @media (min-width: 768px) {
   .login-stage {
     justify-content: center;
-    align-items: flex-start;
-    padding-left: max(4rem, 12vw);
-    padding-bottom: 4rem;
-  }
-
-  .login-stage.is-dead {
     align-items: center;
-    padding-left: max(1.25rem, env(safe-area-inset-left));
-    padding-bottom: max(1.75rem, env(safe-area-inset-bottom));
   }
 }
 
