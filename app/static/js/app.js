@@ -31,6 +31,8 @@ const state = {
   uploadPct: 0,
   uploadName: "",
   noticeOk: false,
+  settings: null,
+  settingsError: "",
 };
 
 function token() {
@@ -71,6 +73,10 @@ function isStaff() {
   return state.me && (state.me.role === "superuser" || state.me.role === "developer");
 }
 
+function isDeveloper() {
+  return state.me && state.me.role === "developer";
+}
+
 function tabs() {
   const items = [
     ["drop", "Drop"],
@@ -81,6 +87,7 @@ function tabs() {
     items.push(["invites", "Invites"]);
     items.push(["ops", "Ops"]);
   }
+  if (isDeveloper()) items.push(["settings", "Settings"]);
   return items
     .map(
       ([id, label]) =>
@@ -902,6 +909,36 @@ function analyticsView() {
   `;
 }
 
+function settingsView() {
+  if (state.settingsError) {
+    return `<section class="card error-box"><p class="kicker">god mode</p><h1>Settings</h1><p class="error">${escapeHtml(state.settingsError)}</p></section>`;
+  }
+  const s = state.settings || {};
+  const mime = s.mime_allowlist || "";
+  return `
+    <div class="grid two">
+      <section class="card">
+        <p class="kicker">god mode</p>
+        <h1>Global MIME allowlist</h1>
+        <p class="lede">Users with an empty personal list inherit this. Empty global list is fail-closed: only developers and superusers can upload. The server still checks.</p>
+        <form id="settings-mime" class="stack">
+          <label><span>Allowed types</span>
+            ${chipField("mime_allowlist", mime, "type + Enter")}
+          </label>
+          <p class="hint">Source: ${escapeHtml(s.mime_allowlist_source || "default")}. Wildcards like image/* are allowed.</p>
+          <button class="gold" type="submit">Save allowlist</button>
+          <p class="flash">${escapeHtml(state.flash)}</p>
+        </form>
+      </section>
+      <section class="card">
+        <p class="kicker">fail closed</p>
+        <h1>Who this hits</h1>
+        <p class="lede">Invites can still pin a tighter per-user list. Staff bypass MIME. Clearing every chip denies ordinary uploaders until you add types again.</p>
+      </section>
+    </div>
+  `;
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({
     "&": "&amp;",
@@ -947,6 +984,7 @@ async function render() {
   if (path.startsWith("/people")) state.view = "people";
   if (path.startsWith("/invites")) state.view = "invites";
   if (path.startsWith("/ops")) state.view = "ops";
+  if (path.startsWith("/settings")) state.view = "settings";
 
   if (state.view === "library") {
     try {
@@ -993,12 +1031,22 @@ async function render() {
       state.auditError = err.message || "Could not load audit log";
     }
   }
+  if (state.view === "settings" && isDeveloper()) {
+    try {
+      state.settings = await api("/api/admin/settings");
+      state.settingsError = "";
+    } catch (err) {
+      state.settings = null;
+      state.settingsError = err.message || "Could not load settings";
+    }
+  }
 
   let inner = dropView();
   if (state.view === "library") inner = libraryView();
   if (state.view === "people") inner = peopleView();
   if (state.view === "invites") inner = invitesView();
   if (state.view === "ops") inner = isStaff() ? analyticsView() : dropView();
+  if (state.view === "settings") inner = isDeveloper() ? settingsView() : dropView();
   root.innerHTML = shell(inner);
 }
 
@@ -1062,6 +1110,16 @@ document.addEventListener("submit", async (e) => {
       state.flash = "Access saved.";
       await render();
     }
+    if (form.id === "settings-mime") {
+      const raw = Object.fromEntries(new FormData(form));
+      await api("/api/admin/settings/mime_allowlist", {
+        method: "PUT",
+        json: { value: raw.mime_allowlist || "" },
+      });
+      state.flash = "Global allowlist saved.";
+      state.settingsError = "";
+      await render();
+    }
   } catch (err) {
     const msg = err.message || "Failed";
     if (form.id === "login") document.getElementById("app").innerHTML = loginView(msg);
@@ -1069,7 +1127,8 @@ document.addEventListener("submit", async (e) => {
       const preview = await api(`/api/auth/invite/${state.inviteToken}`).catch(() => null);
       document.getElementById("app").innerHTML = inviteView(preview, msg);
     } else {
-      state.notice = msg;
+      if (form.id === "settings-mime") state.settingsError = msg;
+      else state.notice = msg;
       await render();
     }
   }
@@ -1080,7 +1139,14 @@ document.addEventListener("click", async (e) => {
   if (!(t instanceof HTMLElement)) return;
   if (t.dataset.view) {
     state.view = t.dataset.view;
-    const paths = { drop: "/", library: "/library", people: "/people", invites: "/invites", ops: "/ops" };
+    const paths = {
+      drop: "/",
+      library: "/library",
+      people: "/people",
+      invites: "/invites",
+      ops: "/ops",
+      settings: "/settings",
+    };
     history.pushState({}, "", paths[state.view] || "/");
     await render();
   }

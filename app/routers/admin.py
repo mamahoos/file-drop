@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import StorageConfig
 from app.core.deps import get_current_developer, get_current_superuser, get_db
 from app.core.security import get_password_hash
 from app.database.models.user import User, UserRole
@@ -157,24 +158,53 @@ async def revoke_invite(
     return service.to_response(invite)
 
 
+@router.get("/settings")
+async def list_settings(
+    current_user: User = Depends(get_current_developer),
+    db: AsyncSession = Depends(get_db),
+):
+    payload = await AdminService(db).public_settings()
+    return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})
+
+
 @router.get("/settings/{key}")
 async def get_setting(
     key: str,
     current_user: User = Depends(get_current_developer),
     db: AsyncSession = Depends(get_db),
 ):
+    if key not in AdminService.ALLOWED_SETTINGS:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     setting = await AdminService(db).get_setting(key)
     if setting is None:
+        if key == "mime_allowlist":
+            return {"key": key, "value": StorageConfig.default_mime_allowlist, "source": "default"}
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-    return {"key": setting.key, "value": setting.value}
+    return {"key": setting.key, "value": setting.value, "source": "db"}
 
 
 @router.put("/settings/{key}")
 async def set_setting(
     key: str,
     data: SettingUpdate,
+    request: Request,
     current_user: User = Depends(get_current_developer),
     db: AsyncSession = Depends(get_db),
 ):
-    setting = await AdminService(db).set_setting(key, data.value, data.description)
-    return {"key": setting.key, "value": setting.value}
+    if key not in AdminService.ALLOWED_SETTINGS:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown setting")
+    service = AdminService(db)
+    try:
+        value = service.normalize_mime_allowlist(data.value) if key == "mime_allowlist" else data.value
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    setting = await service.set_setting(key, value, data.description)
+    await service.record(
+        request,
+        "setting.update",
+        user_id=current_user.id,
+        details=f"key={key} rules={setting.value}",
+        resource_type="setting",
+        resource_id=setting.id,
+    )
+    return {"key": setting.key, "value": setting.value, "source": "db"}

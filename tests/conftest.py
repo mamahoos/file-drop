@@ -53,6 +53,12 @@ def auth_headers() -> dict[str, str]:
 
 
 @pytest.fixture
+def developer_headers() -> dict[str, str]:
+    token = asyncio.run(_make_user("testdev", "testpass123", UserRole.DEVELOPER))
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
 def user_headers() -> dict[str, str]:
     import uuid
 

@@ -14,6 +14,7 @@ templates = Jinja2Templates(directory="app/templates")
 @router.get("/people", response_class=HTMLResponse)
 @router.get("/invites", response_class=HTMLResponse)
 @router.get("/ops", response_class=HTMLResponse)
+@router.get("/settings", response_class=HTMLResponse)
 async def spa(request: Request):
     response = templates.TemplateResponse(request, "app.html")
     response.headers["Cache-Control"] = "no-store"

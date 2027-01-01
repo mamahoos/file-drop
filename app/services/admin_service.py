@@ -9,9 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fastapi import Request
 
+from app.config import StorageConfig
 from app.core.app import get_client_ip
 from app.core.limits import BLOCK_KEY_PREFIX, BLOCK_SECONDS, DEFAULT_RATE_LIMIT
 from app.core.redis_client import get_redis
+from app.services.mime import parse_allowlist
 from app.database.models.audit_log import AuditLog
 from app.database.models.blocked_ip import BlockedIP
 from app.database.models.file import DownloadLink, File
@@ -314,6 +316,34 @@ class AdminService:
         )
         self.db.add(log)
         await self.db.flush()
+
+    ALLOWED_SETTINGS = frozenset({"mime_allowlist"})
+
+    def normalize_mime_allowlist(self, raw: str) -> str:
+        parts = parse_allowlist(raw)
+        cleaned: list[str] = []
+        for part in parts:
+            if part.count("/") != 1:
+                raise ValueError(f"Invalid MIME rule: {part}")
+            main, sub = part.split("/", 1)
+            if not main or not sub:
+                raise ValueError(f"Invalid MIME rule: {part}")
+            if any(ch for ch in main if not (ch.isalnum() or ch in ".-+")):
+                raise ValueError(f"Invalid MIME rule: {part}")
+            if sub != "*" and any(ch for ch in sub if not (ch.isalnum() or ch in ".-+")):
+                raise ValueError(f"Invalid MIME rule: {part}")
+            if part not in cleaned:
+                cleaned.append(part)
+        return ",".join(cleaned)
+
+    async def public_settings(self) -> dict:
+        stored = await self.settings_repo.get_by_key("mime_allowlist")
+        value = stored.value if stored else StorageConfig.default_mime_allowlist
+        return {
+            "mime_allowlist": value,
+            "mime_allowlist_source": "db" if stored else "default",
+            "fail_closed": True,
+        }
 
     async def get_setting(self, key: str) -> Setting | None:
         """Get setting by key."""
