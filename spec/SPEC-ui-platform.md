@@ -62,7 +62,7 @@ compose/web.yaml
 spec/SPEC-ui-platform.md
 ```
 
-Vanilla `app/static/js/app.js` **stays** until later modules replace screens. Pytest still hits FastAPI HTML. Traefik users see React at `/`.
+Vanilla Ghostty JS/CSS are gone. Pytest hits a hatch stub at FastAPI `/`. Traefik users see React at `/`.
 
 ## Code Style
 
@@ -84,13 +84,13 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 - Vitest: tokens.css contains `--ink`, `--patina`, `--paper`; `api` attaches Bearer when a token is in sessionStorage.
 - Pytest `tests/test_compose_layout.py`: `compose.yaml` includes `compose/web.yaml`; Traefik app router is PathPrefix `/api` or `/healthz` or `/static`; web router is Host only with lower priority.
 - No Playwright in this module.
-- Existing `tests/test_spa_ui.py` remains green (FastAPI still serves `app.html`).
+- Existing `tests/test_spa_ui.py` remains green (FastAPI `/` is a hatch stub; unlock is hatch CSS).
 
 ## Boundaries
 
 - Always: same-origin `/api` in production; no public hostname in git; hatch tokens exact hex from the map; `prefers-reduced-motion`; shadcn `primary` === `--patina`.
 - Ask first: Next.js, extra UI kits beyond shadcn, nginx, or raising `web` mem_limit above 32m.
-- Never: cookies for JWT; calling the API with a hardcoded public domain; deleting the vanilla SPA in this module; new FastAPI product endpoints.
+- Never: cookies for JWT; calling the API with a hardcoded public domain; new FastAPI product endpoints.
 
 ## Traefik
 
@@ -112,10 +112,8 @@ Laptop Traefik must load a file provider with the same `security-headers` middle
 
 ## Out of Scope (Deferred)
 
-- Login, Drop, Library, staff views (`hatch-drop`+)
-- Removing `app.html` / Ghostty CSS
-- OG / `/d/{token}` routing (default: still FastAPI until hatch-drop)
 - Light theme
+- React public unlock (OG HTML stays FastAPI on `/d/{token}`)
 
 ## Open Questions
 

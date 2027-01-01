@@ -13,8 +13,8 @@ This document is the contract for backend, UI, and compose. Do not skip UI for a
 | Signup | Admin-created invites only (no open register) |
 | Uploader controls | Byte + count quota, MIME allowlist, own-files isolation, link TTL / password / max downloads |
 | UI language | English |
-| Theme | Ghostty Green in the legacy FastAPI SPA; hatch React fork in `spec/capability-map.md` |
-| Motion | Restrained Ghostty-like (tab gold, hover neon, short view ripple). No crawl, no endless shimmer |
+| Theme | Hatch (`spec/capability-map.md`): ink/paper/patina. Public `/d/{token}` stays FastAPI HTML for Open Graph |
+| Motion | 150–200ms opacity/transform. `prefers-reduced-motion: reduce` skips |
 | RAM budget (this stack) | ~512MB for app + Redis + Garage (Postgres/Traefik are other stacks) |
 | Garage layout | Single node, 1G assigned capacity |
 | CDN | Cache static assets; Range on downloads; no cookies on public download path |
@@ -46,7 +46,7 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 
 ## Auth & invites — UI required
 
-- Login: username + password, Ghostty block caret on focus, error inline (not alert).
+- Login: username + password, error inline (not alert).
 - `GET /api/auth/me` includes origin policy for the SPA: `allow_uploads`, `max_file_size_bytes`, and `effective_mime_types` (personal list, else global). Empty effective list is fail-closed for ordinary uploaders. Staff still bypass MIME on the server.
 - Invite accept (`/invite/{token}`): username, password, show remaining quota/MIME of the invite **before** submit.
 - Admin **Invites**: create invite with role, quotas, MIME chips, expiry (hours presets or `datetime-local` / `expires_at`); copy relative invite URL; revoke unused; show used-by. Staff can download CSV/JSON (path, not a separate token column).
@@ -75,7 +75,7 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 
 - `GET /api/files` returns the caller's files; staff can pass `?all=1` (library cards then show `uploader_username`).
 - Delete and link management 404 for others' files (no existence leak).
-- Library is a card grid (one column on phone, two on desktop), with filter, empty/error states, two-step delete, and a Links panel on the selected file.
+- Library is a dense scan list, with filter, empty/error states, two-step delete, and a Links panel on the selected file.
 
 ## Download links — UI required
 
@@ -111,34 +111,30 @@ Share / Open Graph: `/d/{token}` is the share URL. Meta tags (`og:title`, `og:de
 
 ## UI / UX system
 
-Tokens (Ghostty Green):
+Hatch tokens (see `spec/capability-map.md`):
 
 | Token | Hex |
 |-------|-----|
-| bg | `#020603` |
-| surface | `#07100A` |
-| surface-hover | `#0B1A0E` |
-| surface-active | `#0C1D10` |
-| fg | `#B8E8BC` |
-| muted | `#729B78` |
-| neon | `#4ED66D` |
-| cursor | `#7CFF88` |
+| ink | `#070A08` |
+| surface | `#101510` |
+| paper | `#C5DCC8` |
+| mute | `#6F8F74` |
+| line | `#1C2A1E` |
+| patina | `#4ADE80` |
+| on-patina | `#05140A` |
 | gold | `#D6B85A` |
-| gold-muted | `#89763A` |
-| split | `#453B1D` |
-| red | `#D65C5C` |
+| danger | `#F07167` |
 
-- Font: `ui-monospace, "JetBrains Mono", "Cascadia Code", monospace` (no third-party font CDN).
-- Tabs: muted surface; **selected = gold border + soft gold glow**; hover = neon (never the same).
-- Motion: 180–280ms transform/opacity; `prefers-reduced-motion: reduce` disables.
-- Responsive: sidebar becomes a bottom tab bar &lt; 720px.
-- Unique: phosphor terminal chrome, gold “you are here”, neon hover — not a generic dashboard template.
+- Font: Recursive (variable). Mono axis for meters, tokens, share URLs.
+- Drop quota meter: patina default, gold ≥80%, danger when blocked or full.
+- Motion: 150–200ms opacity/transform; `prefers-reduced-motion: reduce` disables.
+- Responsive: content column ~40rem; bottom nav ≤5 tabs on small screens.
 
 ## CDN / cache
 
 - `/static/*`: `public, max-age=86400, stale-while-revalidate=604800`
 - HTML shells: `no-store`
-- Health: `GET /healthz` unauthenticated. Pings Redis and storage (Garage `HeadBucket` when `STORAGE_BACKEND=s3`, local upload dir when `local`). **200** only if both are up; **503** if either is down. Body: `status`, `redis.ok` / `latency_ms`, `storage.ok` / `backend` / `latency_ms`. No endpoints, hostnames, or secrets. IP-block middleware skips this path. Ops shows the same snapshot.
+- Health: `GET /healthz` unauthenticated. Pings Redis and storage (Garage `HeadBucket` when `STORAGE_BACKEND=s3`, local upload dir when `local`). **200** only if both are up; **503** if either is down. Body: `status`, `redis.ok` / `latency_ms`, `storage.ok` / `backend` / `latency_ms`. When Garage admin is configured, also `storage.used_bytes` / `storage.assigned_bytes` (layout capacity, not host disk). No endpoints, hostnames, node ids, or secrets. IP-block middleware skips this path. Ops shows the same snapshot.
 
 ## Out of scope (later ticks)
 

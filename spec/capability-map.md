@@ -52,7 +52,7 @@ Copy: English, sentence case, verbs that say what happens (`Drop file`, `Copy li
 2. Public share `/d/{token}` moves into the React app; FastAPI keeps JSON + file bytes + OG meta if still required for crawlers.
 3. UI language stays English.
 4. No new backend product features in this initiative (quotas, MIME, invites unchanged).
-5. Vanilla `app/static/js/app.js` + Ghostty `theme.css` are removed once React covers the same screens.
+5. Vanilla Ghostty `app.js` / `theme.css` are gone. FastAPI `/` is a hatch stub; Traefik `/` is React.
 6. RAM: `web` is nginx serving static files (~16–32MB), not `vite preview`.
 
 ## Modules
@@ -71,7 +71,7 @@ Build order: `ui-platform` → `hatch-drop` → `library-ui` → `staff-ui`
 - Guest and signed-in flows work in the React app behind the same `TRAEFIK_HOST`.
 - Drop, Library, People, Invites, Analytics, Settings, unlock match current API behavior.
 - Contrast ≥ 4.5:1; 44px targets; skip link; `aria-current`; visible focus; no horizontal scroll at 320px.
-- Ghostty theme tests are replaced by hatch token tests.
+- Hatch token tests replace Ghostty theme tests.
 
 ## Out of scope (deferred)
 
@@ -81,7 +81,7 @@ Build order: `ui-platform` → `hatch-drop` → `library-ui` → `staff-ui`
 - Rewriting FastAPI domain logic
 - Persian UI copy
 
-## Open questions
+## Locked after ship
 
-- OG HTML for `/d/{token}`: keep a thin FastAPI template for crawlers (default unless hatch-drop spec says otherwise).
-- Traefik split: `/api`, `/healthz`, `/static` → app; everything else → `web`.
+- OG HTML for `/d/{token}` stays on FastAPI (`unlock.html` + `unlock.css`). Traefik `/d` is `fus-api` so crawlers get `og:*` without executing JS. React does not duplicate the public gate.
+- Traefik split: `/api`, `/healthz`, `/static`, `/d`, `/files` → app; everything else → `web`.

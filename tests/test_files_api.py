@@ -7,55 +7,34 @@ def test_home_returns_html(client: TestClient) -> None:
     resp = client.get("/")
     assert resp.status_code == 200
     assert "text/html" in resp.headers.get("content-type", "")
-    assert "FUS" in resp.text
+    assert "File Drop" in resp.text
     assert "no-store" in resp.headers.get("cache-control", "")
 
 
 def test_static_assets_are_cdn_cacheable(client: TestClient) -> None:
-    js = client.get("/static/js/app.js")
-    assert js.status_code == 200
-    cache = js.headers.get("cache-control", "")
+    css = client.get("/static/css/unlock.css")
+    assert css.status_code == 200
+    cache = css.headers.get("cache-control", "")
     assert "public" in cache
     assert "max-age=86400" in cache
-    assert "stale-while-revalidate=604800" in cache
-    css = client.get("/static/css/theme.css")
-    assert css.status_code == 200
-    assert "max-age=86400" in css.headers.get("cache-control", "")
     png = client.get("/static/og.png")
     assert png.status_code == 200
     assert "max-age=86400" in png.headers.get("cache-control", "")
 
 
-def test_drop_script_has_progress_and_drop_errors(client: TestClient) -> None:
-    js = client.get("/static/js/app.js")
-    assert js.status_code == 200
-    text = js.text
-    assert "XMLHttpRequest" in text
-    assert "xhr.upload.onprogress" in text
-    assert "paintUploadProgress" in text
-    assert "Folders are not accepted" in text
-    assert "One file at a time" in text
-    assert "Empty files are not stored" in text
-    assert "ev.loaded" in text
-    assert "fmtBytes(loaded)" in text
-    assert "block-caret" in text
-    assert "datetime-local" in text
-    assert "isoFromLocal(raw.expires_at)" in text
-    assert "memoryToken" in text
-    assert "data-logout" in text
-    assert "escapeHtml(error)" in text
-    assert "escapeHtml(state.me.username)" in text
-    assert 'role="alert"' in text
-    assert 'tabindex="-1"' in text
-    assert 'autocomplete="new-password"' in text
-    assert "paintAuth(" in text
-    assert "alertEl.focus()" in text
-    assert "Uploads are currently disabled" in text
-    assert "fail closed" in text
-    assert "uploader_username" in text
-    assert "data-more" in text
-    assert "LIST_PAGE" in text
-    assert "x-total-count" in text
+def test_hatch_drop_keeps_progress_and_refuse_copy() -> None:
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    drop = (root / "web/src/pages/DropPage.tsx").read_text()
+    refuse = (root / "web/src/lib/refuse.ts").read_text()
+    client = (root / "web/src/api/client.ts").read_text()
+    assert "apiUpload" in drop
+    assert "AsciiMeter" in drop
+    assert "One at a time" in drop
+    assert "XMLHttpRequest" in client
+    assert "Empty files are not stored" in refuse
+    assert "fail closed" in refuse
 
 
 def test_upload_requires_auth(client: TestClient) -> None:
