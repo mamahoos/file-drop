@@ -10,5 +10,6 @@ def test_ci_runs_quality_and_image_gates() -> None:
     assert "ruff check" in text
     assert "pip-audit" in text
     assert "docker build -t fus:ci ." in text
+    assert "poetry lock" in text
     assert "permissions:" in text
     assert "contents: read" in text
