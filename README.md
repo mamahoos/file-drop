@@ -2,7 +2,7 @@
 
 Invite-only file host. Quotas, magic-byte MIME, own-files isolation, and download links with TTL, password, and max downloads. Storage is Garage (S3). Postgres and Traefik stay in the existing `infra-*` stacks.
 
-[SPEC.md](SPEC.md) is the contract. Hostnames and secrets stay in env, not git.
+[SPEC](docs/SPEC.md) is the contract. Hostnames and secrets stay in env, not git. Deploy notes: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Laptop
 
