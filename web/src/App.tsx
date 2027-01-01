@@ -24,5 +24,5 @@ function Shell() {
 }
 
 function HatchHome() {
-  return <p>File Drop hatch is on this origin.</p>;
+  return <p className="hatch-line">File Drop hatch is on this origin.</p>;
 }

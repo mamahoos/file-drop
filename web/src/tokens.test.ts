@@ -9,7 +9,9 @@ describe("hatch shell", () => {
       join(dirname(fileURLToPath(import.meta.url)), "index.css"),
       "utf8",
     );
-    expect(css).toContain("--ink: #16141a");
-    expect(css).toContain("--patina: #3d9b8f");
+    expect(css).toContain("--ink: #070a08");
+    expect(css).toContain("--patina: #4ade80");
+    expect(css).toContain("Recursive");
+    expect(css).toContain("hatch-caret");
   });
 });

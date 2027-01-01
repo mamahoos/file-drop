@@ -1,12 +1,12 @@
 :root {
-  --ink: #16141a;
-  --surface: #1f1c24;
-  --paper: #ede8e1;
-  --mute: #9a9288;
-  --line: #3a353f;
-  --patina: #3d9b8f;
-  --on-patina: #061210;
-  --danger: #d4523e;
+  --ink: #070a08;
+  --surface: #101510;
+  --paper: #c5dcc8;
+  --mute: #6f8f74;
+  --line: #1c2a1e;
+  --patina: #4ade80;
+  --on-patina: #05140a;
+  --danger: #f07167;
   color-scheme: dark;
 }
 
@@ -20,8 +20,35 @@ body,
 body {
   background: var(--ink);
   color: var(--paper);
-  font-family: system-ui, sans-serif;
+  font-family: "Recursive Variable", Recursive, ui-sans-serif, system-ui, sans-serif;
+  font-optical-sizing: auto;
   line-height: 1.5;
+}
+
+.hatch-line {
+  margin: 0;
+  font-size: 1.125rem;
+  font-variation-settings: "MONO" 1, "CASL" 0, "CRSV" 0;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 0.85rem color-mix(in srgb, var(--patina) 50%, transparent);
+}
+
+.hatch-line::after {
+  content: "";
+  display: inline-block;
+  width: 0.55ch;
+  height: 1em;
+  margin-left: 0.3ch;
+  vertical-align: -0.12em;
+  background: var(--patina);
+  box-shadow: 0 0 0.6rem var(--patina);
+  animation: hatch-caret 1.1s step-end infinite;
+}
+
+@keyframes hatch-caret {
+  50% {
+    opacity: 0;
+  }
 }
 
 main {
@@ -52,5 +79,13 @@ main {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+
+  .hatch-line {
+    text-shadow: none;
+  }
+
+  .hatch-line::after {
+    box-shadow: none;
   }
 }

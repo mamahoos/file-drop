@@ -27,14 +27,14 @@ Subject: invite-only file drop. The first thing you see is the **hatch** (drop z
 
 | Token | Value | Role |
 |--------|--------|------|
-| `--ink` | `#16141A` | Page background (warm dark, not OLED `#000`, not slate-blue IDE) |
-| `--surface` | `#1F1C24` | Panels |
-| `--paper` | `#EDE8E1` | Primary text |
-| `--mute` | `#9A9288` | Secondary text |
-| `--line` | `#3A353F` | Borders |
-| `--patina` | `#3D9B8F` | Accent / primary action / focus (oxidized seal, not Ghostty lime) |
-| `--on-patina` | `#061210` | Text on accent |
-| `--danger` | `#D4523E` | Errors / revoke |
+| `--ink` | `#070A08` | Page background (near-black with green, terminal glass) |
+| `--surface` | `#101510` | Panels |
+| `--paper` | `#C5DCC8` | Primary text (phosphor, not warm paper) |
+| `--mute` | `#6F8F74` | Secondary text |
+| `--line` | `#1C2A1E` | Borders |
+| `--patina` | `#4ADE80` | Accent / primary action / focus |
+| `--on-patina` | `#05140A` | Text on accent |
+| `--danger` | `#F07167` | Errors / revoke |
 | Font | Recursive (variable) | Sans for UI; mono axis for tokens, hashes, share URLs |
 | Radius | 4px controls, 8px hatch | Tight; no `rounded-2xl` kit |
 | Motion | 150–200ms opacity/transform only | `prefers-reduced-motion: reduce` skips; no scroll-stagger library |
