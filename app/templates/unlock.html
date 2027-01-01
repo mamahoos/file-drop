@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#020603">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ og_title }}</title>
     <meta property="og:type" content="website">
@@ -48,7 +50,7 @@
                 <span>Password</span>
                 <input type="password" name="password" required autocomplete="off" autofocus>
             </label>
-            {% if error %}<p class="error">{{ error }}</p>{% endif %}
+            {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
             <button class="gold" type="submit">Download</button>
         </form>
         {% else %}
