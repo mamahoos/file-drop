@@ -8,6 +8,22 @@ def test_home_returns_html(client: TestClient) -> None:
     assert resp.status_code == 200
     assert "text/html" in resp.headers.get("content-type", "")
     assert "FUS" in resp.text
+    assert "no-store" in resp.headers.get("cache-control", "")
+
+
+def test_static_assets_are_cdn_cacheable(client: TestClient) -> None:
+    js = client.get("/static/js/app.js")
+    assert js.status_code == 200
+    cache = js.headers.get("cache-control", "")
+    assert "public" in cache
+    assert "max-age=86400" in cache
+    assert "stale-while-revalidate=604800" in cache
+    css = client.get("/static/css/theme.css")
+    assert css.status_code == 200
+    assert "max-age=86400" in css.headers.get("cache-control", "")
+    png = client.get("/static/og.png")
+    assert png.status_code == 200
+    assert "max-age=86400" in png.headers.get("cache-control", "")
 
 
 def test_drop_script_has_progress_and_drop_errors(client: TestClient) -> None:
