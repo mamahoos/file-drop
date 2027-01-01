@@ -41,6 +41,7 @@ const state = {
   settingsError: "",
   filesTotal: 0,
   usersTotal: 0,
+  invitesTotal: 0,
 };
 
 function token() {
@@ -806,6 +807,7 @@ function invitesView() {
             .join("")}
         </p>
         <div class="invite-grid">${cards || `<div class="empty">Nothing in this filter. Mint one on the left.</div>`}</div>
+        ${moreButton("invites", state.invites.length, state.invitesTotal)}
       </section>
     </div>
   `;
@@ -1146,7 +1148,13 @@ async function render() {
     state.users = await api(`/api/admin/users?${params}`);
     state.usersTotal = lastTotalCount;
   }
-  if (state.view === "invites" && isStaff()) state.invites = await api("/api/admin/invites");
+  if (state.view === "invites" && isStaff()) {
+    const params = new URLSearchParams();
+    params.set("skip", "0");
+    params.set("limit", String(Math.max(LIST_PAGE, state.invites.length) || LIST_PAGE));
+    state.invites = await api(`/api/admin/invites?${params}`);
+    state.invitesTotal = lastTotalCount;
+  }
   if (state.view === "ops" && isStaff()) {
     try {
       const res = await fetch("/healthz", { headers: { Accept: "application/json" } });
@@ -1445,6 +1453,16 @@ document.addEventListener("click", async (e) => {
     const batch = await api(`/api/admin/users?${params}`);
     state.users = state.users.concat(batch);
     state.usersTotal = lastTotalCount;
+    await render();
+    return;
+  }
+  if (t.dataset.more === "invites") {
+    const params = new URLSearchParams();
+    params.set("skip", String(state.invites.length));
+    params.set("limit", String(LIST_PAGE));
+    const batch = await api(`/api/admin/invites?${params}`);
+    state.invites = state.invites.concat(batch);
+    state.invitesTotal = lastTotalCount;
     await render();
     return;
   }
