@@ -1,17 +1,52 @@
 # File drop
 
-Invite-only file host. Quotas, magic-byte MIME, own-files isolation, and download links with TTL, password, and max downloads. Storage is Garage (S3). Postgres and Traefik stay in the existing `infra-*` stacks.
+Invite-only origin for files you meant to share. Ghostty-green English UI, Garage S3, quotas, sniffed MIME, own-files isolation, and download links with TTL, password, and max downloads.
 
-[SPEC](docs/SPEC.md) is the contract. Hostnames and secrets stay in env, not git. Deploy notes: [docs/DEPLOY.md](docs/DEPLOY.md).
+[SPEC](docs/SPEC.md) is the contract. Hostnames and secrets stay in env, not git. Image: `ghcr.io/mamahoos/file-drop`.
 
 ## Laptop
 
 ```bash
-cp .env.example .env
-docker compose -f compose.infra.yml -f compose.yaml -f compose.dev.yaml up -d --build
+chmod +x scripts/local-env.sh
+./scripts/local-env.sh
+docker compose -f compose.yaml -f compose.local.yaml up -d --build
 ```
 
-App on `:8000`. First empty database creates the developer from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_PASSWORD`.
+Open [http://files.localhost](http://files.localhost). Bootstrap user is `admin`; the password is printed once when `.env` is created.
+
+`files.localhost` should resolve to `127.0.0.1`. If it does not:
+
+```bash
+getent hosts files.localhost
+# if empty:
+echo '127.0.0.1 files.localhost' | sudo tee -a /etc/hosts
+```
+
+Stop:
+
+```bash
+docker compose -f compose.yaml -f compose.local.yaml down
+```
+
+## Compose
+
+One service per file under `compose/`. Overlays pick the edge and the database.
+
+| File | What it is |
+|------|------------|
+| `compose.yaml` | App + Redis + Garage on `fus_internal` |
+| `compose/app.yaml` | FastAPI image, healthcheck, Traefik labels |
+| `compose/redis.yaml` | Redis 32MB LRU |
+| `compose/garage.yaml` | Single-node Garage + init (1G layout) |
+| `compose/postgres.yaml` | Laptop Postgres |
+| `compose/traefik.yaml` | Laptop Traefik on `:80` |
+| `compose.local.yaml` | Postgres + Traefik, `http://files.localhost` |
+| `compose.prod.yaml` | Join existing `infra-postgres` + `infra-traefik` |
+
+```text
+compose.yaml ─┬─ compose.local.yaml  →  laptop
+              └─ compose.prod.yaml   →  server
+```
 
 ## Production
 
@@ -19,10 +54,10 @@ Copy `.env.example` → `.env`. Set `TRAEFIK_HOST`, `BASE_URL`, Postgres, Garage
 
 ```bash
 ./scripts/bootstrap-db.sh
-docker compose -f compose.infra.yml -f compose.yaml up -d --build
+docker compose -f compose.yaml -f compose.prod.yaml up -d --build
 ```
 
-Then mint invites in the UI. No open register.
+Mint invites in the UI. No open register. Notes: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Tests
 
