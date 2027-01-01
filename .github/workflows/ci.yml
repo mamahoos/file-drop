@@ -5,9 +5,17 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       TESTING: "1"
       STORAGE_BACKEND: local
@@ -18,7 +26,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install Poetry
-        run: pip install poetry
+        run: pip install "poetry==2.5.3"
       - name: Point lockfile indexes at PyPI on GitHub-hosted runners
         run: |
           sed -i 's|https://mirror-pypi.runflare.com/simple|https://pypi.org/simple|g' pyproject.toml poetry.lock
@@ -36,3 +44,13 @@ jobs:
           pip install pip-audit
           python scripts/poetry_lock_reqs.py poetry.lock > /tmp/fus-lock-reqs.txt
           pip-audit --disable-pip --no-deps --progress-spinner off -r /tmp/fus-lock-reqs.txt
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Point indexes at PyPI on GitHub-hosted runners
+        run: sed -i 's|https://mirror-pypi.runflare.com/simple|https://pypi.org/simple|g' pyproject.toml poetry.lock
+      - name: Build production image
+        run: docker build -t fus:ci .

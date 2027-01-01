@@ -1,0 +1,14 @@
+from pathlib import Path
+
+WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/ci.yml"
+
+
+def test_ci_runs_quality_and_image_gates() -> None:
+    text = WORKFLOW.read_text()
+    assert "\n  quality:\n" in text
+    assert "\n  image:\n" in text
+    assert "ruff check" in text
+    assert "pip-audit" in text
+    assert "docker build -t fus:ci ." in text
+    assert "permissions:" in text
+    assert "contents: read" in text
