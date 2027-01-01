@@ -11,6 +11,8 @@ class StorageConfigClass(BaseConfig):
     s3_bucket: str = Field(default="fus-uploads", alias="S3_BUCKET")
     s3_access_key: str = Field(default="", alias="S3_ACCESS_KEY")
     s3_secret_key: str = Field(default="", alias="S3_SECRET_KEY")
+    garage_admin_url: str = Field(default="", alias="GARAGE_ADMIN_URL")
+    garage_admin_token: str = Field(default="", alias="GARAGE_ADMIN_TOKEN")
     bootstrap_username: str | None = Field(default=None, alias="BOOTSTRAP_USERNAME")
     bootstrap_password: str | None = Field(default=None, alias="BOOTSTRAP_PASSWORD")
     default_mime_allowlist: str = Field(

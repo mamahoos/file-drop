@@ -13,6 +13,7 @@
   --patina: #4ade80;
   --on-patina: #05140a;
   --danger: #f07167;
+  --gold: #d6b85a;
   color-scheme: dark;
   --background: var(--ink);
   --foreground: var(--paper);
@@ -131,6 +132,16 @@ body {
 .ascii-meter.is-busy .ascii-track span {
   display: inline-block;
   animation: ascii-scan 1.15s linear infinite;
+}
+
+.ascii-meter.is-warn .ascii-track {
+  color: var(--gold);
+  text-shadow: 0 0 0.8rem color-mix(in srgb, var(--gold) 55%, transparent);
+}
+
+.ascii-meter.is-danger .ascii-track {
+  color: var(--danger);
+  text-shadow: 0 0 0.8rem color-mix(in srgb, var(--danger) 55%, transparent);
 }
 
 @keyframes ascii-scan {

@@ -8,12 +8,19 @@ import { ScreenChrome } from "@/components/shell/ScreenChrome";
 import { Button } from "@/components/ui/button";
 import { reduceOps } from "@/fsm/panels";
 import { useMachine } from "@/fsm/use-machine";
+import { meterRatio, meterTone } from "@/lib/ascii-meter";
 import { fmtBytes, relativeTime } from "@/lib/format";
 
 type Health = {
   status: string;
   redis?: { ok: boolean; latency_ms?: number };
-  storage?: { ok: boolean; backend?: string; latency_ms?: number };
+  storage?: {
+    ok: boolean;
+    backend?: string;
+    latency_ms?: number;
+    used_bytes?: number;
+    assigned_bytes?: number;
+  };
 };
 
 type AuditRow = {
@@ -32,6 +39,8 @@ type Analytics = {
     users_active?: number;
     users_total?: number;
     quota_hot?: number;
+    garage_used_bytes?: number;
+    garage_assigned_bytes?: number;
     blocked_ips?: number;
     users_by_role?: Record<string, number>;
     links?: Record<string, number>;
@@ -270,6 +279,20 @@ export function OpsPage({ onHub }: { onHub?: () => void }) {
             usage.users_total ?? "—"
           } active`}
         />
+        <AsciiMeter
+          label="garage disk"
+          ratio={meterRatio(
+            usage.garage_used_bytes ?? health?.storage?.used_bytes,
+            usage.garage_assigned_bytes ?? health?.storage?.assigned_bytes,
+          )}
+          tone={meterTone(
+            meterRatio(
+              usage.garage_used_bytes ?? health?.storage?.used_bytes,
+              usage.garage_assigned_bytes ?? health?.storage?.assigned_bytes,
+            ),
+          )}
+          detail={`${fmtBytes(usage.garage_used_bytes ?? health?.storage?.used_bytes ?? 0)} / ${fmtBytes(usage.garage_assigned_bytes ?? health?.storage?.assigned_bytes ?? 0)} assigned`}
+        />
       </div>
       <p className="lede">
         {usage.files ?? analytics?.total_files ?? 0} files ·{" "}
@@ -303,6 +326,19 @@ export function OpsPage({ onHub }: { onHub?: () => void }) {
           }
         >
           CSV
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="min-h-11"
+          onClick={() =>
+            void downloadAuthorized(
+              "/api/admin/analytics/export?format=json",
+              "analytics.json",
+            )
+          }
+        >
+          JSON
         </Button>
       </div>
     </ScreenChrome>

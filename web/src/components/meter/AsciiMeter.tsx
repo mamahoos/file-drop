@@ -1,4 +1,4 @@
-import { asciiBar } from "@/lib/ascii-meter";
+import { asciiBar, type MeterTone } from "@/lib/ascii-meter";
 
 type AsciiMeterProps = {
   label: string;
@@ -6,6 +6,7 @@ type AsciiMeterProps = {
   detail?: string;
   indeterminate?: boolean;
   width?: number;
+  tone?: MeterTone;
 };
 
 export function AsciiMeter({
@@ -14,12 +15,14 @@ export function AsciiMeter({
   detail,
   indeterminate = false,
   width = 16,
+  tone = "ok",
 }: AsciiMeterProps) {
   const bounded = ratio == null ? null : Math.min(1, Math.max(0, ratio));
   const pct = bounded == null ? undefined : Math.round(bounded * 100);
+  const toneClass = tone === "ok" ? "" : ` is-${tone}`;
   return (
     <div
-      className={`ascii-meter${indeterminate ? " is-busy" : ""}`}
+      className={`ascii-meter${indeterminate ? " is-busy" : ""}${toneClass}`}
       role="progressbar"
       aria-label={label}
       aria-valuemin={0}

@@ -16,6 +16,31 @@ def test_healthz_ok(client: TestClient) -> None:
     assert "endpoint" not in blob
 
 
+def test_healthz_includes_garage_disk_without_hosts(
+    client: TestClient, monkeypatch
+) -> None:
+    from app.services import health as health_mod
+
+    monkeypatch.setattr(
+        health_mod,
+        "fetch_disk",
+        lambda: {
+            "ok": True,
+            "used_bytes": 27,
+            "assigned_bytes": 1_000_000_000,
+            "hostname": "garage-1",
+        },
+    )
+    resp = client.get("/healthz")
+    assert resp.status_code == 200
+    storage = resp.json()["storage"]
+    assert storage["used_bytes"] == 27
+    assert storage["assigned_bytes"] == 1_000_000_000
+    blob = str(resp.json()).lower()
+    assert "hostname" not in blob
+    assert "garage-1" not in blob
+
+
 def test_healthz_storage_down(client: TestClient, monkeypatch) -> None:
     from app.services import health as health_mod
 
