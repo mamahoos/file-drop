@@ -17,13 +17,16 @@ def test_web_css_keeps_hatch_tokens_not_saas_blue() -> None:
     assert "#2563EB" not in css
     assert '@import "tailwindcss"' in css
     assert "max(4rem, 12vw)" not in css
+    assert "justify-content: flex-end" not in css
+    assert "justify-content: center" in css
+    assert "align-items: center" in css
 
 
 def test_web_invite_route_and_gate_proxy_exist() -> None:
     app = (ROOT / "web/src/App.tsx").read_text()
     vite = (ROOT / "web/vite.config.ts").read_text()
     assert 'path="/invite/:token"' in app
-    assert 'InvitePage' in app
+    assert "InvitePage" in app
     assert 'path="/library"' in app
     library = (ROOT / "web/src/pages/LibraryPage.tsx").read_text()
     css = (ROOT / "web/src/index.css").read_text()
