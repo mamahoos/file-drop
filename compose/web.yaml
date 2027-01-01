@@ -16,5 +16,6 @@ services:
       - traefik.http.routers.fus-web.rule=Host(`${TRAEFIK_HOST:-files.localhost}`)
       - traefik.http.routers.fus-web.entrypoints=web
       - traefik.http.routers.fus-web.priority=10
+      - traefik.http.routers.fus-web.service=fus-web
       - traefik.http.routers.fus-web.middlewares=security-headers@file
       - traefik.http.services.fus-web.loadbalancer.server.port=80

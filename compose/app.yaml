@@ -35,8 +35,9 @@ services:
       start_period: 25s
     labels:
       - traefik.enable=true
-      - traefik.http.routers.fus-api.rule=Host(`${TRAEFIK_HOST:-files.localhost}`) && (PathPrefix(`/api`) || PathPrefix(`/healthz`) || PathPrefix(`/static`))
+      - traefik.http.routers.fus-api.rule=Host(`${TRAEFIK_HOST:-files.localhost}`) && PathPrefix(`/api`) || Host(`${TRAEFIK_HOST:-files.localhost}`) && PathPrefix(`/healthz`) || Host(`${TRAEFIK_HOST:-files.localhost}`) && PathPrefix(`/static`)
       - traefik.http.routers.fus-api.entrypoints=web
       - traefik.http.routers.fus-api.priority=20
+      - traefik.http.routers.fus-api.service=fus-api
       - traefik.http.routers.fus-api.middlewares=security-headers@file
       - traefik.http.services.fus-api.loadbalancer.server.port=8000
