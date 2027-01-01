@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_developer, get_current_superuser, get_db
@@ -19,7 +20,8 @@ async def get_analytics(
     current_user: User = Depends(get_current_superuser),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    return await AdminService(db).get_analytics()
+    payload = await AdminService(db).get_analytics()
+    return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/users", response_model=list[UserResponse])

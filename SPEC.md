@@ -50,6 +50,7 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 - Invite accept (`/invite/{token}`): username, password, show remaining quota/MIME of the invite **before** submit.
 - Admin **Invites**: create invite with role, quotas, MIME chips, expiry; copy relative invite URL; revoke unused; show used-by.
 - Admin **People**: list, disable, edit quotas/MIME, reset usage. Never show password hashes.
+- Admin **Ops**: usage (files, bytes, downloads, roles, quota pressure, link states), invite funnel (minted / open / used / revoked / expired), top files by downloads. Staff-only. No secrets, tokens, or hashes.
 - **No account deletion.** Disable only. Files and download links stay. Disabled users cannot log in or upload; existing public links keep working. You cannot disable yourself.
 
 ## Quotas — UI required

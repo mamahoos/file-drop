@@ -2,12 +2,15 @@
 #  SERVICE LAYER: ADMIN PANEL
 # ==========================================
 
-from sqlalchemy import func, select
+from datetime import UTC, datetime
+
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.audit_log import AuditLog
 from app.database.models.blocked_ip import BlockedIP
 from app.database.models.file import DownloadLink, File
+from app.database.models.invite import Invite
 from app.database.models.settings import Setting
 from app.database.models.user import User
 from app.repositories.audit_log import AuditLogRepository
@@ -30,40 +33,172 @@ class AdminService:
         self.blocked_repo = BlockedIPRepository(db)
 
     async def get_analytics(self) -> dict:
-        """Get real-time analytics for admin dashboard."""
-        # Total files and storage
+        """Usage, top files, and invite funnel for the Ops surface."""
+        now = datetime.now(UTC)
+
         files_result = await self.db.execute(
             select(
                 func.count(File.id).label("total_files"),
                 func.coalesce(func.sum(File.size_bytes), 0).label("total_bytes"),
             )
         )
-        row = files_result.one()
-        total_files = row.total_files or 0
-        total_bytes = row.total_bytes or 0
+        file_row = files_result.one()
+        total_files = int(file_row.total_files or 0)
+        total_bytes = int(file_row.total_bytes or 0)
 
-        # Total downloads
-        downloads_result = await self.db.execute(
-            select(func.coalesce(func.sum(DownloadLink.download_count), 0))
+        total_downloads = int(
+            (
+                await self.db.execute(
+                    select(func.coalesce(func.sum(DownloadLink.download_count), 0))
+                )
+            ).scalar()
+            or 0
         )
-        total_downloads = downloads_result.scalar() or 0
 
-        # Active users
-        users_result = await self.db.execute(
-            select(func.count(User.id)).where(User.is_active == True)
+        user_counts = (
+            await self.db.execute(
+                select(
+                    func.count(User.id),
+                    func.coalesce(func.sum(case((User.is_active.is_(True), 1), else_=0)), 0),
+                )
+            )
+        ).one()
+        total_users = int(user_counts[0] or 0)
+        active_users = int(user_counts[1] or 0)
+
+        by_role: dict[str, int] = {"user": 0, "superuser": 0, "developer": 0}
+        role_rows = await self.db.execute(
+            select(User.role, func.count(User.id)).group_by(User.role)
         )
-        active_users = users_result.scalar() or 0
+        for role, count in role_rows.all():
+            by_role[str(role.value if hasattr(role, "value") else role)] = int(count)
 
-        # Blocked IPs
-        blocked_result = await self.db.execute(select(func.count(BlockedIP.id)))
-        blocked_ips = blocked_result.scalar() or 0
+        quota_hot = int(
+            (
+                await self.db.execute(
+                    select(func.count(User.id)).where(
+                        User.upload_quota_bytes.is_not(None),
+                        User.upload_quota_bytes > 0,
+                        User.uploaded_bytes * 10 >= User.upload_quota_bytes * 8,
+                    )
+                )
+            ).scalar()
+            or 0
+        )
 
+        blocked_ips = int(
+            (await self.db.execute(select(func.count(BlockedIP.id)))).scalar() or 0
+        )
+
+        link_status = case(
+            (DownloadLink.is_active.is_(False), "revoked"),
+            (
+                and_(
+                    DownloadLink.expires_at.is_not(None),
+                    DownloadLink.expires_at < now,
+                ),
+                "expired",
+            ),
+            (
+                and_(
+                    DownloadLink.max_downloads.is_not(None),
+                    DownloadLink.download_count >= DownloadLink.max_downloads,
+                ),
+                "exhausted",
+            ),
+            else_="open",
+        )
+        links: dict[str, int] = {"open": 0, "revoked": 0, "expired": 0, "exhausted": 0}
+        link_rows = await self.db.execute(
+            select(link_status, func.count(DownloadLink.id)).group_by(link_status)
+        )
+        for status, count in link_rows.all():
+            links[str(status)] = int(count)
+
+        downloads_sub = (
+            select(
+                DownloadLink.file_id,
+                func.coalesce(func.sum(DownloadLink.download_count), 0).label("downloads"),
+                func.count(DownloadLink.id).label("link_count"),
+            )
+            .group_by(DownloadLink.file_id)
+            .subquery()
+        )
+        top_rows = await self.db.execute(
+            select(
+                File.id,
+                File.filename,
+                File.size_bytes,
+                File.mime_type,
+                User.username,
+                func.coalesce(downloads_sub.c.downloads, 0),
+                func.coalesce(downloads_sub.c.link_count, 0),
+            )
+            .join(User, User.id == File.uploader_id)
+            .outerjoin(downloads_sub, downloads_sub.c.file_id == File.id)
+            .order_by(
+                func.coalesce(downloads_sub.c.downloads, 0).desc(),
+                File.size_bytes.desc(),
+            )
+            .limit(8)
+        )
+        top_files = [
+            {
+                "id": row[0],
+                "filename": row[1],
+                "size_bytes": int(row[2] or 0),
+                "mime_type": row[3],
+                "uploader": row[4],
+                "downloads": int(row[5] or 0),
+                "link_count": int(row[6] or 0),
+            }
+            for row in top_rows.all()
+        ]
+
+        invite_status = case(
+            (Invite.is_revoked.is_(True), "revoked"),
+            (Invite.used_at.is_not(None), "used"),
+            (
+                and_(Invite.expires_at.is_not(None), Invite.expires_at < now),
+                "expired",
+            ),
+            else_="open",
+        )
+        funnel = {"open": 0, "used": 0, "revoked": 0, "expired": 0}
+        invite_rows = await self.db.execute(
+            select(invite_status, func.count(Invite.id)).group_by(invite_status)
+        )
+        for status, count in invite_rows.all():
+            funnel[str(status)] = int(count)
+        minted = sum(funnel.values())
+        used = funnel["used"]
+        conversion_pct = round(100.0 * used / minted, 1) if minted else 0.0
+
+        usage = {
+            "files": total_files,
+            "storage_bytes": total_bytes,
+            "downloads": total_downloads,
+            "users_total": total_users,
+            "users_active": active_users,
+            "users_disabled": total_users - active_users,
+            "users_by_role": by_role,
+            "quota_hot": quota_hot,
+            "blocked_ips": blocked_ips,
+            "links": links,
+        }
         return {
             "total_files": total_files,
             "total_storage_bytes": total_bytes,
             "total_downloads": total_downloads,
             "active_users": active_users,
             "blocked_ips": blocked_ips,
+            "usage": usage,
+            "top_files": top_files,
+            "invite_funnel": {
+                "minted": minted,
+                "conversion_pct": conversion_pct,
+                **funnel,
+            },
         }
 
     async def log_audit(

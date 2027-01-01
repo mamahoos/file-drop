@@ -19,6 +19,8 @@ const state = {
   libraryShowAll: false,
   libraryError: "",
   pendingDelete: null,
+  analytics: null,
+  analyticsError: "",
 };
 
 function token() {
@@ -67,6 +69,7 @@ function tabs() {
   if (isStaff()) {
     items.push(["people", "People"]);
     items.push(["invites", "Invites"]);
+    items.push(["ops", "Ops"]);
   }
   return items
     .map(
@@ -573,6 +576,98 @@ function invitesView() {
   `;
 }
 
+function funnelPct(n, minted) {
+  if (!minted) return 0;
+  return Math.min(100, (100 * n) / minted);
+}
+
+function analyticsView() {
+  if (state.analyticsError) {
+    return `<section class="card error-box"><p class="kicker">ops</p><h1>Analytics</h1><p class="error">${escapeHtml(state.analyticsError)}</p></section>`;
+  }
+  const a = state.analytics;
+  if (!a) {
+    return `<section class="card"><p class="kicker">ops</p><h1>Analytics</h1><p class="empty">No snapshot yet.</p></section>`;
+  }
+  const u = a.usage || {};
+  const funnel = a.invite_funnel || {};
+  const minted = funnel.minted || 0;
+  const roles = u.users_by_role || {};
+  const links = u.links || {};
+  const top = a.top_files || [];
+  const steps = [
+    ["open", funnel.open || 0],
+    ["used", funnel.used || 0],
+    ["revoked", funnel.revoked || 0],
+    ["expired", funnel.expired || 0],
+  ];
+  const stats = [
+    ["files", u.files ?? a.total_files, "objects in catalog"],
+    ["storage", fmtBytes(u.storage_bytes ?? a.total_storage_bytes), "bytes on disk / garage"],
+    ["downloads", u.downloads ?? a.total_downloads, "sum of link counters"],
+    ["people", `${u.users_active ?? a.active_users} / ${u.users_total ?? "—"}`, "active / total accounts"],
+  ];
+  const topHtml = top
+    .map(
+      (f) => `
+        <article class="file-card">
+          <div class="person-head">
+            <div>
+              <p class="kicker">${escapeHtml(f.mime_type || "file")} · ${escapeHtml(f.uploader || "")}</p>
+              <h2>${escapeHtml(f.filename)}</h2>
+            </div>
+            <span class="pill open">${f.downloads} hits</span>
+          </div>
+          <p class="hint">${fmtBytes(f.size_bytes)} · ${f.link_count} link${f.link_count === 1 ? "" : "s"}</p>
+          <button type="button" data-links="${f.id}">Open in library</button>
+        </article>`
+    )
+    .join("");
+  return `
+    <section>
+      <p class="kicker">ops</p>
+      <h1>Analytics</h1>
+      <p class="lede">Live counts from origin. No tokens, hashes, or object keys. Quota-hot means ≥80% of a byte cap.</p>
+      <div class="stat-grid">
+        ${stats
+          .map(
+            ([label, value, hint]) => `
+          <article class="stat">
+            <p class="kicker">${label}</p>
+            <p class="stat-value">${escapeHtml(String(value))}</p>
+            <p class="hint">${hint}</p>
+          </article>`
+          )
+          .join("")}
+      </div>
+      <div class="grid two" style="margin-top:0.85rem">
+        <section class="card">
+          <p class="kicker">invite funnel</p>
+          <h1>${minted} minted</h1>
+          <p class="hint">${funnel.conversion_pct ?? 0}% used · ${u.quota_hot || 0} quota-hot · ${u.blocked_ips ?? a.blocked_ips} blocked IPs</p>
+          ${steps
+            .map(
+              ([name, n]) => `
+            <div class="funnel-row">
+              <span>${name}</span>
+              <div class="meter ${name === "used" ? "" : name === "open" ? "" : "warn"}"><span style="width:${funnelPct(n, minted)}%"></span></div>
+              <strong>${n}</strong>
+            </div>`
+            )
+            .join("")}
+          <p class="hint" style="margin-top:0.8rem">roles · user ${roles.user || 0} · superuser ${roles.superuser || 0} · developer ${roles.developer || 0}</p>
+          <p class="hint">links · open ${links.open || 0} · revoked ${links.revoked || 0} · expired ${links.expired || 0} · exhausted ${links.exhausted || 0}</p>
+        </section>
+        <section>
+          <p class="kicker">top files</p>
+          <h1>By downloads</h1>
+          <div class="file-grid">${topHtml || `<div class="empty">No files yet.</div>`}</div>
+        </section>
+      </div>
+    </section>
+  `;
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({
     "&": "&amp;",
@@ -617,6 +712,7 @@ async function render() {
   if (path.startsWith("/library")) state.view = "library";
   if (path.startsWith("/people")) state.view = "people";
   if (path.startsWith("/invites")) state.view = "invites";
+  if (path.startsWith("/ops")) state.view = "ops";
 
   if (state.view === "library") {
     try {
@@ -634,11 +730,21 @@ async function render() {
   }
   if (state.view === "people" && isStaff()) state.users = await api("/api/admin/users");
   if (state.view === "invites" && isStaff()) state.invites = await api("/api/admin/invites");
+  if (state.view === "ops" && isStaff()) {
+    try {
+      state.analytics = await api("/api/admin/analytics");
+      state.analyticsError = "";
+    } catch (err) {
+      state.analytics = null;
+      state.analyticsError = err.message || "Could not load analytics";
+    }
+  }
 
   let inner = dropView();
   if (state.view === "library") inner = libraryView();
   if (state.view === "people") inner = peopleView();
   if (state.view === "invites") inner = invitesView();
+  if (state.view === "ops") inner = isStaff() ? analyticsView() : dropView();
   root.innerHTML = shell(inner);
 }
 
@@ -720,7 +826,7 @@ document.addEventListener("click", async (e) => {
   if (!(t instanceof HTMLElement)) return;
   if (t.dataset.view) {
     state.view = t.dataset.view;
-    const paths = { drop: "/", library: "/library", people: "/people", invites: "/invites" };
+    const paths = { drop: "/", library: "/library", people: "/people", invites: "/invites", ops: "/ops" };
     history.pushState({}, "", paths[state.view] || "/");
     await render();
   }

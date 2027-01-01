@@ -1,0 +1,79 @@
+import io
+
+from fastapi.testclient import TestClient
+
+
+def test_analytics_staff_only(
+    client: TestClient, auth_headers: dict[str, str], user_headers: dict[str, str]
+) -> None:
+    anon = client.get("/api/admin/analytics")
+    assert anon.status_code == 401
+
+    denied = client.get("/api/admin/analytics", headers=user_headers)
+    assert denied.status_code == 403
+
+    minted = client.post(
+        "/api/admin/invites",
+        headers=auth_headers,
+        json={
+            "role": "user",
+            "upload_quota_bytes": 4096,
+            "upload_quota_count": 4,
+            "allowed_mime_types": "text/plain",
+            "expires_hours": 24,
+        },
+    )
+    assert minted.status_code == 200, minted.text
+    token = minted.json()["token"]
+    import uuid
+
+    username = f"fun_{uuid.uuid4().hex[:8]}"
+    accepted = client.post(
+        "/api/auth/invite/accept",
+        json={"token": token, "username": username, "password": "password1"},
+    )
+    assert accepted.status_code == 200, accepted.text
+
+    extra = client.post(
+        "/api/admin/invites",
+        headers=auth_headers,
+        json={"role": "user", "expires_hours": 24},
+    )
+    assert extra.status_code == 200
+    client.post(
+        f"/api/admin/invites/{extra.json()['id']}/revoke",
+        headers=auth_headers,
+    )
+
+    up = client.post(
+        "/api/files",
+        headers=user_headers,
+        files={"file": ("ops.txt", io.BytesIO(b"ops-bytes"), "text/plain")},
+    )
+    assert up.status_code == 200, up.text
+    file_token = up.json()["download_link"]["token"]
+    file_id = up.json()["file"]["id"]
+    got = client.get(f"/files/{file_token}")
+    assert got.status_code == 200
+
+    snap = client.get("/api/admin/analytics", headers=auth_headers)
+    assert snap.status_code == 200, snap.text
+    assert "no-store" in snap.headers.get("cache-control", "")
+    data = snap.json()
+    assert data["total_files"] >= 1
+    assert data["total_downloads"] >= 1
+    funnel = data["invite_funnel"]
+    assert funnel["minted"] >= 2
+    assert funnel["used"] >= 1
+    assert funnel["revoked"] >= 1
+    assert funnel["open"] >= 0
+    usage = data["usage"]
+    assert usage["users_active"] >= 1
+    assert usage["links"]["open"] + usage["links"]["revoked"] + usage["links"]["expired"] + usage["links"]["exhausted"] >= 1
+    top_ids = [row["id"] for row in data["top_files"]]
+    assert file_id in top_ids
+    assert all("token" not in row and "storage_path" not in row for row in data["top_files"])
+
+    spa = client.get("/ops")
+    assert spa.status_code == 200
+    assert "text/html" in spa.headers.get("content-type", "")
