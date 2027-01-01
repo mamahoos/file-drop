@@ -52,6 +52,7 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 - Admin **People**: list, disable, edit quotas/MIME, reset usage. Never show password hashes.
 - Admin **Ops**: usage (files, bytes, downloads, roles, quota pressure, link states), invite funnel (minted / open / used / revoked / expired), top files by downloads. Staff-only. No secrets, tokens, or hashes.
 - Admin **Ops / abuse** (read-only): live Redis IP blocks from 429s (`blocked_ip:{ip}` TTL), limiter policy (`100/minute`, 1h block). No unblock, no mute, no edit.
+- Admin **Ops / audit** (read-only): recent staff and auth events (login, invite mint/revoke/accept, user updates, upload/delete/revoke). No passwords, tokens, or file bytes.
 - **No account deletion.** Disable only. Files and download links stay. Disabled users cannot log in or upload; existing public links keep working. You cannot disable yourself.
 
 ## Quotas — UI required
@@ -141,4 +142,4 @@ Tokens (Ghostty Green):
 - OIDC / magic links
 - IP allowlists for upload
 - Multi-node Garage
-- Full audit log UI (log writes now; UI later)
+- Audit export / long retention / tamper-evident store

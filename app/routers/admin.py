@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +33,16 @@ async def list_abuse(
     return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})
 
 
+@router.get("/audit")
+async def list_audit(
+    current_user: User = Depends(get_current_superuser),
+    db: AsyncSession = Depends(get_db),
+    limit: int = 50,
+) -> list[dict]:
+    payload = await AdminService(db).list_audit(limit)
+    return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})
+
+
 @router.get("/users", response_model=list[UserResponse])
 async def list_users(
     current_user: User = Depends(get_current_superuser),
@@ -45,6 +55,7 @@ async def list_users(
 async def update_user(
     user_id: int,
     data: UserUpdate,
+    request: Request,
     current_user: User = Depends(get_current_superuser),
     db: AsyncSession = Depends(get_db),
 ) -> User:
@@ -76,6 +87,19 @@ async def update_user(
         user.hashed_password = get_password_hash(password)
     await db.flush()
     await db.refresh(user)
+    fields = list(payload)
+    if reset_usage:
+        fields.append("reset_usage")
+    if password:
+        fields.append("password_set")
+    await AdminService(db).record(
+        request,
+        "user.update",
+        user_id=current_user.id,
+        details=f"target={user.username} fields={','.join(fields) or 'none'}",
+        resource_type="user",
+        resource_id=user.id,
+    )
     return user
 
 
@@ -91,17 +115,27 @@ async def list_invites(
 @router.post("/invites", response_model=InviteResponse)
 async def create_invite(
     data: InviteCreate,
+    request: Request,
     current_user: User = Depends(get_current_superuser),
     db: AsyncSession = Depends(get_db),
 ) -> InviteResponse:
     service = InviteService(db)
     invite = await service.create(current_user, data)
+    await AdminService(db).record(
+        request,
+        "invite.mint",
+        user_id=current_user.id,
+        details=f"role={invite.role}",
+        resource_type="invite",
+        resource_id=invite.id,
+    )
     return service.to_response(invite)
 
 
 @router.post("/invites/{invite_id}/revoke", response_model=InviteResponse)
 async def revoke_invite(
     invite_id: int,
+    request: Request,
     current_user: User = Depends(get_current_superuser),
     db: AsyncSession = Depends(get_db),
 ) -> InviteResponse:
@@ -112,6 +146,14 @@ async def revoke_invite(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     if invite is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    await AdminService(db).record(
+        request,
+        "invite.revoke",
+        user_id=current_user.id,
+        details=f"role={invite.role}",
+        resource_type="invite",
+        resource_id=invite.id,
+    )
     return service.to_response(invite)
 
 

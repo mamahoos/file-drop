@@ -7,6 +7,9 @@ from datetime import UTC, datetime
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from fastapi import Request
+
+from app.core.app import get_client_ip
 from app.core.limits import BLOCK_KEY_PREFIX, BLOCK_SECONDS, DEFAULT_RATE_LIMIT
 from app.core.redis_client import get_redis
 from app.database.models.audit_log import AuditLog
@@ -249,6 +252,47 @@ class AdminService:
             "db_blocks": db_blocks,
             "read_only": True,
         }
+
+    async def list_audit(self, limit: int = 50) -> list[dict]:
+        rows = await self.audit_repo.list_recent(max(1, min(limit, 100)))
+        user_ids = {row.user_id for row in rows if row.user_id}
+        names: dict[int, str] = {}
+        if user_ids:
+            result = await self.db.execute(select(User.id, User.username).where(User.id.in_(user_ids)))
+            names = {uid: name for uid, name in result.all()}
+        return [
+            {
+                "id": row.id,
+                "action": row.action,
+                "user_id": row.user_id,
+                "username": names.get(row.user_id) if row.user_id else None,
+                "ip_address": row.ip_address,
+                "details": row.details,
+                "resource_type": row.resource_type,
+                "resource_id": row.resource_id,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+            }
+            for row in rows
+        ]
+
+    async def record(
+        self,
+        request: Request | None,
+        action: str,
+        user_id: int | None = None,
+        details: str | None = None,
+        resource_type: str | None = None,
+        resource_id: int | None = None,
+    ) -> None:
+        ip = get_client_ip(request) if request is not None else None
+        await self.log_audit(
+            action,
+            user_id=user_id,
+            ip_address=ip,
+            details=details,
+            resource_type=resource_type,
+            resource_id=resource_id,
+        )
 
     async def log_audit(
         self,

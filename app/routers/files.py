@@ -11,6 +11,7 @@ from app.config import AppConfig
 from app.core.deps import get_current_user, get_db
 from app.database.models.user import User
 from app.schemas.file import DownloadLinkCreate, DownloadLinkResponse, FileResponse, FileUploadResponse
+from app.services.admin_service import AdminService
 from app.services.file_service import FileService
 
 router = APIRouter(tags=["files"])
@@ -31,6 +32,7 @@ def _link_options(
 
 @router.post("/api/files", response_model=FileUploadResponse)
 async def upload_file(
+    request: Request,
     file: UploadFile = File(...),
     expires_at: datetime | None = Form(None),
     max_downloads: int | None = Form(None),
@@ -40,7 +42,7 @@ async def upload_file(
 ) -> FileUploadResponse:
     service = FileService(db)
     try:
-        return await service.upload_file(
+        result = await service.upload_file(
             user=current_user,
             upload=file,
             base_url=AppConfig.base_url,
@@ -50,6 +52,15 @@ async def upload_file(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    await AdminService(db).record(
+        request,
+        "file.upload",
+        user_id=current_user.id,
+        details=f"name={result.file.filename} bytes={result.file.size_bytes}",
+        resource_type="file",
+        resource_id=result.file.id,
+    )
+    return result
 
 
 @router.get("/api/files", response_model=list[FileResponse])
@@ -66,6 +77,7 @@ async def list_files(
 @router.delete("/api/files/{file_id}", status_code=204)
 async def delete_file(
     file_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> None:
@@ -73,6 +85,13 @@ async def delete_file(
         await FileService(db).delete_file(current_user, file_id)
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    await AdminService(db).record(
+        request,
+        "file.delete",
+        user_id=current_user.id,
+        resource_type="file",
+        resource_id=file_id,
+    )
 
 
 @router.get("/api/files/{file_id}/links", response_model=list[DownloadLinkResponse])
@@ -103,6 +122,7 @@ async def create_link(
 @router.post("/api/links/{link_id}/revoke", status_code=204)
 async def revoke_link(
     link_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> None:
@@ -110,6 +130,13 @@ async def revoke_link(
         await FileService(db).revoke_link(current_user, link_id)
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    await AdminService(db).record(
+        request,
+        "link.revoke",
+        user_id=current_user.id,
+        resource_type="link",
+        resource_id=link_id,
+    )
 
 
 def _size_label(n: int | None) -> str:

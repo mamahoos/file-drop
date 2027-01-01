@@ -115,3 +115,35 @@ def test_abuse_staff_readonly(
             await redis.delete(f"{BLOCK_KEY_PREFIX}203.0.113.9")
 
         asyncio.run(_clear())
+
+
+def test_audit_log_staff_readonly(
+    client: TestClient, auth_headers: dict[str, str], user_headers: dict[str, str]
+) -> None:
+    assert client.get("/api/admin/audit").status_code == 401
+    assert client.get("/api/admin/audit", headers=user_headers).status_code == 403
+
+    fail = client.post(
+        "/api/auth/login", json={"username": "nosuchuser", "password": "wrongpass1"}
+    )
+    assert fail.status_code == 401
+
+    minted = client.post(
+        "/api/admin/invites",
+        headers=auth_headers,
+        json={"role": "user", "expires_hours": 24},
+    )
+    assert minted.status_code == 200, minted.text
+    invite_token = minted.json()["token"]
+
+    log = client.get("/api/admin/audit", headers=auth_headers)
+    assert log.status_code == 200, log.text
+    assert "no-store" in log.headers.get("cache-control", "")
+    rows = log.json()
+    actions = [row["action"] for row in rows]
+    assert "auth.login_fail" in actions
+    assert "invite.mint" in actions
+    blob = log.text
+    assert invite_token not in blob
+    assert "wrongpass1" not in blob
+    assert all("token" not in (row.get("details") or "") for row in rows)

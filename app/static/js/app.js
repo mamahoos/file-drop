@@ -24,6 +24,9 @@ const state = {
   health: null,
   abuse: null,
   abuseError: "",
+  audit: [],
+  auditError: "",
+  auditFilter: "all",
   uploading: false,
   uploadPct: 0,
   uploadName: "",
@@ -739,6 +742,45 @@ function abuseCard() {
   `;
 }
 
+function auditCard() {
+  if (state.auditError) {
+    return `<section class="card error-box"><p class="kicker">audit</p><h1>Event log</h1><p class="error">${escapeHtml(state.auditError)}</p></section>`;
+  }
+  const rows = (state.audit || []).filter((row) => {
+    if (state.auditFilter === "all") return true;
+    return String(row.action || "").startsWith(state.auditFilter);
+  });
+  const filters = ["all", "auth", "invite", "user", "file", "link"];
+  const items = rows
+    .map(
+      (row) => `
+        <li>
+          <div>
+            <p class="kicker">${escapeHtml(row.action || "")}</p>
+            <p class="hint">${escapeHtml(row.username || "—")} · ${escapeHtml(row.ip_address || "—")} · ${escapeHtml(row.details || "")}</p>
+          </div>
+          <span class="hint">${relativeTime(row.created_at)}</span>
+        </li>`
+    )
+    .join("");
+  return `
+    <section class="card">
+      <p class="kicker">audit</p>
+      <h1>Event log</h1>
+      <p class="lede">Read-only. Passwords, invite tokens, and file bytes are not stored here.</p>
+      <p class="filter-row">
+        ${filters
+          .map(
+            (f) =>
+              `<button type="button" data-audit-filter="${f}" class="${state.auditFilter === f ? "on" : ""}">${f}</button>`
+          )
+          .join("")}
+      </p>
+      ${items ? `<ul class="abuse-list">${items}</ul>` : `<p class="empty">No events in this filter.</p>`}
+    </section>
+  `;
+}
+
 function funnelPct(n, minted) {
   if (!minted) return 0;
   return Math.min(100, (100 * n) / minted);
@@ -770,12 +812,13 @@ function healthCard() {
 function analyticsView() {
   const stack = healthCard();
   const abuse = abuseCard();
+  const audit = auditCard();
   if (state.analyticsError) {
-    return `${stack}${abuse}<section class="card error-box"><p class="kicker">ops</p><h1>Analytics</h1><p class="error">${escapeHtml(state.analyticsError)}</p></section>`;
+    return `${stack}${abuse}${audit}<section class="card error-box"><p class="kicker">ops</p><h1>Analytics</h1><p class="error">${escapeHtml(state.analyticsError)}</p></section>`;
   }
   const a = state.analytics;
   if (!a) {
-    return `${stack}${abuse}<section class="card"><p class="kicker">ops</p><h1>Analytics</h1><p class="empty">No snapshot yet.</p></section>`;
+    return `${stack}${abuse}${audit}<section class="card"><p class="kicker">ops</p><h1>Analytics</h1><p class="empty">No snapshot yet.</p></section>`;
   }
   const u = a.usage || {};
   const funnel = a.invite_funnel || {};
@@ -818,6 +861,7 @@ function analyticsView() {
       <p class="lede">Live counts from origin. No tokens, hashes, or object keys. Quota-hot means ≥80% of a byte cap.</p>
       ${stack}
       ${abuseCard()}
+      ${auditCard()}
       <div class="stat-grid">
         ${stats
           .map(
@@ -940,6 +984,13 @@ async function render() {
     } catch (err) {
       state.abuse = null;
       state.abuseError = err.message || "Could not load rate-limit view";
+    }
+    try {
+      state.audit = await api("/api/admin/audit");
+      state.auditError = "";
+    } catch (err) {
+      state.audit = [];
+      state.auditError = err.message || "Could not load audit log";
     }
   }
 
@@ -1072,6 +1123,15 @@ document.addEventListener("click", async (e) => {
   }
   if (t.dataset.inviteFilter) {
     state.inviteFilter = t.dataset.inviteFilter;
+    await render();
+  }
+  if (t.dataset.auditFilter) {
+    state.auditFilter = t.dataset.auditFilter;
+    const main = document.querySelector("main.view");
+    if (main && state.view === "ops") {
+      main.innerHTML = analyticsView();
+      return;
+    }
     await render();
   }
   if (t.dataset.reset) {
