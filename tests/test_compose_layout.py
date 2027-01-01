@@ -11,6 +11,7 @@ def test_compose_includes_service_modules() -> None:
     text = _read("compose.yaml")
     assert "include:" in text
     assert "compose/app.yaml" in text
+    assert "compose/web.yaml" in text
     assert "compose/redis.yaml" in text
     assert "compose/garage.yaml" in text
     assert "infra_db_net" not in text
@@ -50,6 +51,34 @@ def test_local_overlay_is_files_localhost_behind_traefik() -> None:
     )
 
 
+def test_web_origin_is_static_web_server_behind_traefik_split() -> None:
+    web = _read("compose/web.yaml")
+    image = _read("web/Dockerfile")
+    app = _read("compose/app.yaml")
+    local = _read("compose.local.yaml")
+    prod = _read("compose.prod.yaml")
+    traefik = _read("compose/traefik.yaml")
+    headers = _read("traefik/dynamic/middlewares.yml")
+    assert "static-web-server" in image
+    assert "nginx" not in web.lower()
+    assert "nginx" not in image.lower()
+    assert "mem_limit: 32m" in web
+    assert "fus-web" in web
+    assert "priority=10" in web or "priority: 10" in web
+    assert "security-headers@file" in web
+    assert "PathPrefix(`/api`)" in app
+    assert "PathPrefix(`/healthz`)" in app
+    assert "PathPrefix(`/static`)" in app
+    assert "priority=20" in app or "priority: 20" in app
+    assert "PathPrefix(`/api`)" in local
+    assert "PathPrefix(`/api`)" in prod
+    assert "Host(`${TRAEFIK_HOST" in local
+    assert "Host(`${TRAEFIK_HOST" in prod
+    assert "providers.file" in traefik
+    assert "security-headers" in headers
+    assert "frameDeny" in headers
+
+
 def test_prod_overlay_joins_existing_infra_networks() -> None:
     text = _read("compose.prod.yaml")
     assert "infra_db_net" in text
@@ -68,6 +97,8 @@ def test_compose_tree_never_embeds_public_domain() -> None:
         _read("compose.local.yaml"),
         _read("compose.prod.yaml"),
         _read("compose/app.yaml"),
+        _read("compose/web.yaml"),
+        _read("compose/traefik.yaml"),
         _read("README.md"),
     ]
     joined = "\n".join(blobs)
