@@ -1,7 +1,9 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { api } from "@/api/client";
 import { setSessionToken } from "@/api/session";
 import type { TokenResponse } from "@/api/types";
+import { PasswordField } from "@/components/login/PasswordField";
+import { TextField } from "@/components/login/TextField";
 import { Button } from "@/components/ui/button";
 
 type LoginFormProps = {
@@ -9,6 +11,7 @@ type LoginFormProps = {
 };
 
 export function LoginForm({ onSignedIn }: LoginFormProps) {
+  const errorId = useId();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -35,32 +38,50 @@ export function LoginForm({ onSignedIn }: LoginFormProps) {
   }
 
   return (
-    <section className="hatch-card">
-      <h1>Sign in</h1>
-      <p className="lede">Accounts are invite-only. Ask an admin for a link.</p>
-      <form className="stack" onSubmit={onSubmit}>
-        <label className="field">
-          <span>Username</span>
-          <input name="username" required autoComplete="username" />
-        </label>
-        <label className="field">
-          <span>Password</span>
-          <input
-            name="password"
-            type="password"
-            required
-            autoComplete="current-password"
-          />
-        </label>
-        {error ? (
-          <p className="error" role="alert">
-            {error}
+    <div className="login-stage">
+      <section className="login-panel" aria-labelledby="login-heading">
+        <header className="login-copy">
+          <p className="login-kicker">File Drop</p>
+          <h1 id="login-heading">Sign in</h1>
+          <p className="lede">
+            Invite-only. Use the account an admin created for you.
           </p>
-        ) : null}
-        <Button type="submit" size="lg" className="min-h-11" disabled={pending}>
-          {pending ? "Signing in…" : "Sign in"}
-        </Button>
-      </form>
-    </section>
+        </header>
+        <form className="login-form" onSubmit={onSubmit}>
+          <TextField
+            id="login-username"
+            name="username"
+            label="Username"
+            required
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            describedBy={error ? errorId : undefined}
+            aria-invalid={error ? true : undefined}
+          />
+          <PasswordField
+            id="login-password"
+            name="password"
+            label="Password"
+            required
+            describedBy={error ? errorId : undefined}
+            aria-invalid={error ? true : undefined}
+          />
+          {error ? (
+            <p id={errorId} className="error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <Button
+            type="submit"
+            size="lg"
+            className="login-submit"
+            disabled={pending}
+          >
+            {pending ? "Signing in…" : "Sign in"}
+          </Button>
+        </form>
+      </section>
+    </div>
   );
 }

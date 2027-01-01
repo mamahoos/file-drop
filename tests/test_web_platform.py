@@ -18,6 +18,22 @@ def test_web_css_keeps_hatch_tokens_not_saas_blue() -> None:
     assert '@import "tailwindcss"' in css
 
 
+def test_web_invite_route_and_gate_proxy_exist() -> None:
+    app = (ROOT / "web/src/App.tsx").read_text()
+    vite = (ROOT / "web/vite.config.ts").read_text()
+    assert 'path="/invite/:token"' in app
+    assert 'InvitePage' in app
+    assert 'path="/library"' in app
+    library = (ROOT / "web/src/pages/LibraryPage.tsx").read_text()
+    css = (ROOT / "web/src/index.css").read_text()
+    assert "library-row" in library
+    assert ".library-row" in css
+    assert "library-empty" in library
+    assert 'path="/staff"' in app
+    assert '"/d"' in vite
+    assert '"/files"' in vite
+
+
 def test_web_dockerfile_builds_dist_into_static_web_server() -> None:
     dockerfile = (ROOT / "web/Dockerfile").read_text()
     assert "npm run build" in dockerfile

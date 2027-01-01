@@ -1,65 +1,70 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@/api/client";
-import { clearSession, getSessionToken } from "@/api/session";
-import type { FileUploadResponse, Me } from "@/api/types";
+import { useEffect, useRef, useState } from "react";
+import { Upload } from "lucide-react";
+import { Link } from "react-router";
+import { apiList, apiUpload } from "@/api/client";
+import type { FileUploadResponse, StoredFile } from "@/api/types";
+import { useAuth } from "@/auth/AuthProvider";
+import { PasswordField } from "@/components/login/PasswordField";
+import { AsciiMeter } from "@/components/meter/AsciiMeter";
 import { Button } from "@/components/ui/button";
-import { fmtBytes, parseChips } from "@/lib/format";
+import { reduceDrop } from "@/fsm/drop";
+import { useMachine } from "@/fsm/use-machine";
+import { meterRatio } from "@/lib/ascii-meter";
+import { fmtBytes, parseChips, relativeTime } from "@/lib/format";
+import { mimeShort } from "@/lib/mime";
 import { refuseReason } from "@/lib/refuse";
-import { LoginForm } from "./LoginForm";
+import { isStaff } from "@/lib/staff";
 
-type LastLink = {
-  token: string;
-  filename: string;
-  hasPassword: boolean;
-  maxDownloads: number | null;
-};
-
-function isStaff(me: Me): boolean {
-  return me.role === "superuser" || me.role === "developer";
-}
+const TTL = [
+  ["3600", "1h"],
+  ["86400", "1d"],
+  ["604800", "7d"],
+  ["", "never"],
+] as const;
 
 export function DropPage() {
-  const [me, setMe] = useState<Me | null>(null);
-  const [boot, setBoot] = useState(true);
-  const [notice, setNotice] = useState("");
-  const [noticeOk, setNoticeOk] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { me, refresh } = useAuth();
+  const [state, send] = useMachine(reduceDrop, { type: "hatch" as const });
   const [ttl, setTtl] = useState("86400");
   const [maxDownloads, setMaxDownloads] = useState("");
   const [linkPassword, setLinkPassword] = useState("");
-  const [last, setLast] = useState<LastLink | null>(null);
+  const [progress, setProgress] = useState({ pct: 0, loaded: 0, total: 0 });
+  const [recent, setRecent] = useState<StoredFile[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const loadMe = useCallback(async () => {
-    if (!getSessionToken()) {
-      setMe(null);
-      setBoot(false);
-      return;
-    }
-    try {
-      setMe(await api<Me>("/api/auth/me"));
-    } catch {
-      clearSession();
-      setMe(null);
-    } finally {
-      setBoot(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void loadMe();
-  }, [loadMe]);
+    let cancelled = false;
+    void apiList<StoredFile>("/api/files?skip=0&limit=3")
+      .then((page) => {
+        if (!cancelled) {
+          setRecent(page.items);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRecent([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [state.type]);
+
+  if (!me) {
+    return null;
+  }
 
   async function sendFile(file: File) {
-    if (!me || busy) {
+    if (!me || state.type === "sending") {
       return;
     }
     const reason = refuseReason(me, file);
     if (reason) {
-      setNotice(reason);
-      setNoticeOk(false);
+      send({ type: "FAIL", reason });
       return;
     }
+    send({ type: "SEND", name: file.name });
+    setProgress({ pct: 0, loaded: 0, total: file.size });
     const body = new FormData();
     body.append("file", file);
     if (ttl) {
@@ -74,28 +79,28 @@ export function DropPage() {
     if (linkPassword) {
       body.append("link_password", linkPassword);
     }
-    setBusy(true);
-    setNotice(`Sending ${file.name}…`);
-    setNoticeOk(true);
     try {
-      const result = await api<FileUploadResponse>("/api/files", {
-        method: "POST",
+      const result = await apiUpload<FileUploadResponse>(
+        "/api/files",
         body,
+        (event) => setProgress(event),
+      );
+      send({
+        type: "OK",
+        link: {
+          fileId: result.file.id,
+          token: result.download_link.token,
+          filename: result.file.filename,
+          hasPassword: result.download_link.has_password,
+          maxDownloads: result.download_link.max_downloads,
+        },
       });
-      setLast({
-        token: result.download_link.token,
-        filename: result.file.filename,
-        hasPassword: result.download_link.has_password,
-        maxDownloads: result.download_link.max_downloads,
-      });
-      setNotice("Link minted. Copy the gate path.");
-      setNoticeOk(true);
-      setMe(await api<Me>("/api/auth/me"));
+      await refresh();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Upload failed");
-      setNoticeOk(false);
-    } finally {
-      setBusy(false);
+      send({
+        type: "FAIL",
+        reason: err instanceof Error ? err.message : "Upload failed",
+      });
     }
   }
 
@@ -106,160 +111,309 @@ export function DropPage() {
     }
   }
 
-  if (boot) {
-    return <p className="lede">Loading session…</p>;
-  }
-  if (!me) {
-    return <LoginForm onSignedIn={() => void loadMe()} />;
-  }
-
   const types = parseChips(me.effective_mime_types || me.allowed_mime_types);
+  const quotaRatio = meterRatio(me.uploaded_bytes, me.upload_quota_bytes);
+  const quota = `${fmtBytes(me.uploaded_bytes)} used · ${fmtBytes(me.upload_quota_bytes)}`;
 
-  return (
-    <div className="drop-layout">
-      <section className="hatch-card">
-        <h1>Drop a file</h1>
-        <p className="lede">
-          {fmtBytes(me.uploaded_bytes)} used · {fmtBytes(me.upload_quota_bytes)} ·{" "}
-          {me.upload_count}
-          {me.upload_quota_count != null ? ` / ${me.upload_quota_count}` : ""} files
-        </p>
-        <div
-          className={`drop-hatch${busy ? " busy" : ""}`}
-          role="button"
-          tabIndex={0}
-          aria-label="Choose a file to upload"
-          aria-busy={busy}
-          onClick={() => inputRef.current?.click()}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              inputRef.current?.click();
+  if (state.type === "sending") {
+    const known = progress.total > 0;
+    return (
+      <section className="drop-stage">
+        <div className="drop-hatch" aria-busy="true">
+          <p className="login-kicker">sending</p>
+          <p className="hatch-line">{state.name}</p>
+          <AsciiMeter
+            label="upload"
+            ratio={known ? progress.pct / 100 : null}
+            indeterminate={!known || progress.pct === 0}
+            detail={
+              known
+                ? `${fmtBytes(progress.loaded)} / ${fmtBytes(progress.total)} · ${progress.pct}%`
+                : "negotiating origin…"
             }
-          }}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            event.preventDefault();
-            takeFiles(event.dataTransfer.files);
-          }}
-        >
-          <p>
-            {busy
-              ? "Sending to origin…"
-              : "Drop or click. One file at a time."}
-          </p>
-          <input
-            ref={inputRef}
-            type="file"
-            hidden
-            onChange={(event) => {
-              takeFiles(event.target.files);
-              event.currentTarget.value = "";
-            }}
           />
         </div>
-        <div className="stack">
-          <fieldset className="field">
-            <legend>Expiry</legend>
-            <div className="chip-row">
-              {(
-                [
-                  ["3600", "1h"],
-                  ["86400", "1d"],
-                  ["604800", "7d"],
-                  ["", "never"],
-                ] as const
-              ).map(([value, label]) => (
-                <Button
-                  key={label}
-                  type="button"
-                  variant={ttl === value ? "default" : "outline"}
-                  size="sm"
-                  className="min-h-11"
-                  onClick={() => setTtl(value)}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-          </fieldset>
+      </section>
+    );
+  }
+
+  if (state.type === "blocked") {
+    return (
+      <section className="drop-stage">
+        <div className="drop-hatch">
+          <p className="login-kicker">hatch</p>
+          <p className="hatch-line">Cannot send</p>
+          <p className="error" role="alert">
+            {state.reason}
+          </p>
+        </div>
+        <footer className="drop-foot">
+          <Button className="min-h-11" onClick={() => send({ type: "RESET" })}>
+            Back to hatch
+          </Button>
+        </footer>
+      </section>
+    );
+  }
+
+  if (state.type === "done") {
+    const path = `/d/${state.link.token}`;
+    return (
+      <section className="drop-stage">
+        <div className="drop-hatch">
+          <p className="login-kicker">minted</p>
+          <p className="hatch-line">{state.link.filename}</p>
+          <p>
+            <code>{path}</code>
+          </p>
+          <p className="lede">
+            {state.link.hasPassword ? "passworded · " : ""}
+            {state.link.maxDownloads != null
+              ? `${state.link.maxDownloads} downloads max`
+              : "unlimited downloads"}
+          </p>
+        </div>
+        <footer className="drop-foot">
+          <Button
+            className="min-h-11"
+            onClick={() => void navigator.clipboard.writeText(path)}
+          >
+            Copy link
+          </Button>
+          <Button variant="outline" className="min-h-11" asChild>
+            <a href={path}>Open gate</a>
+          </Button>
+          <Button variant="ghost" className="min-h-11" asChild>
+            <Link to={`/library?file=${state.link.fileId}`}>Library</Link>
+          </Button>
+          <Button
+            variant="ghost"
+            className="min-h-11"
+            onClick={() => send({ type: "RESET" })}
+          >
+            Drop another
+          </Button>
+        </footer>
+      </section>
+    );
+  }
+
+  if (state.type === "options") {
+    return (
+      <section className="library">
+        <Button
+          type="button"
+          variant="ghost"
+          className="min-h-11"
+          onClick={() => send({ type: "CLOSE_OPTIONS" })}
+        >
+          Back
+        </Button>
+        <header className="login-copy">
+          <p className="login-kicker">link</p>
+          <h1>Link options</h1>
+          <p className="lede">Then drop one file. Password is write-once.</p>
+        </header>
+        <fieldset className="field">
+          <legend>Expiry</legend>
+          <div className="chip-row">
+            {(
+              [
+                ["3600", "1h"],
+                ["86400", "1d"],
+                ["604800", "7d"],
+                ["", "never"],
+              ] as const
+            ).map(([value, label]) => (
+              <Button
+                key={label}
+                type="button"
+                variant={ttl === value ? "default" : "outline"}
+                size="sm"
+                className="min-h-11"
+                onClick={() => setTtl(value)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
+        <label className="field">
+          <span>Max downloads</span>
+          <input
+            type="number"
+            min={1}
+            placeholder="unlimited"
+            value={maxDownloads}
+            onChange={(event) => setMaxDownloads(event.target.value)}
+          />
+        </label>
+        <label className="field">
+          <span>Link password (optional)</span>
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={linkPassword}
+            onChange={(event) => setLinkPassword(event.target.value)}
+          />
+        </label>
+        <Button className="login-submit" onClick={() => inputRef.current?.click()}>
+          Choose file
+        </Button>
+        <input
+          ref={inputRef}
+          type="file"
+          hidden
+          onChange={(event) => {
+            takeFiles(event.target.files);
+            event.currentTarget.value = "";
+          }}
+        />
+      </section>
+    );
+  }
+
+  const ttlHint =
+    ttl === "3600"
+      ? "expires in 1 hour"
+      : ttl === "86400"
+        ? "expires in 1 day"
+        : ttl === "604800"
+          ? "expires in 7 days"
+          : "never expires";
+  const hitsHint = maxDownloads
+    ? `${maxDownloads} download${maxDownloads === "1" ? "" : "s"} max`
+    : "unlimited downloads";
+  const typeChips = types.slice(0, 8);
+
+  return (
+    <section className="drop-workspace">
+      <div
+        className="drop-hatch"
+        onClick={() => inputRef.current?.click()}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => {
+          event.preventDefault();
+          takeFiles(event.dataTransfer.files);
+        }}
+      >
+        <Upload aria-hidden="true" size={28} />
+        <p className="hatch-line">Drop a file</p>
+        <p className="drop-hint">One at a time. Drag in, or use the button.</p>
+        <Button
+          type="button"
+          className="min-h-11"
+          onClick={(event) => {
+            event.stopPropagation();
+            inputRef.current?.click();
+          }}
+        >
+          Choose file
+        </Button>
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        hidden
+        onChange={(event) => {
+          takeFiles(event.target.files);
+          event.currentTarget.value = "";
+        }}
+      />
+      <aside className="drop-rail" aria-label="Upload context">
+        <section className="drop-card">
+          <h2>Storage</h2>
+          {quotaRatio != null ? (
+            <AsciiMeter label="quota" ratio={quotaRatio} detail={quota} />
+          ) : (
+            <p className="lede">{quota}</p>
+          )}
+          <p className="lede">
+            {me.upload_count}
+            {me.upload_quota_count != null ? ` / ${me.upload_quota_count}` : ""}{" "}
+            files · {fmtBytes(me.max_file_size_bytes)} each
+            {me.allow_uploads === false ? " · uploads off" : ""}
+          </p>
+        </section>
+        <section className="drop-card">
+          <h2>This link</h2>
+          <p className="lede">
+            {ttlHint}
+            {linkPassword ? " · passworded" : ""} · {hitsHint}
+          </p>
+          <div className="chip-row" role="group" aria-label="Link lifetime">
+            {TTL.map(([value, label]) => (
+              <Button
+                key={label}
+                type="button"
+                variant={ttl === value ? "default" : "outline"}
+                size="sm"
+                className="min-h-11"
+                aria-pressed={ttl === value}
+                onClick={() => setTtl(value)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
           <label className="field">
             <span>Max downloads</span>
             <input
               type="number"
               min={1}
+              inputMode="numeric"
               placeholder="unlimited"
               value={maxDownloads}
               onChange={(event) => setMaxDownloads(event.target.value)}
             />
           </label>
-          <label className="field">
-            <span>Link password (optional, write-once)</span>
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={linkPassword}
-              onChange={(event) => setLinkPassword(event.target.value)}
-            />
-          </label>
-          {notice ? (
-            <p className={noticeOk ? "ok" : "error"} role="status">
-              {notice}
-            </p>
-          ) : null}
-        </div>
-      </section>
-      <section className="hatch-card">
-        <h2>Types you may send</h2>
-        <p className="lede">
-          {me.allow_uploads === false
-            ? "Uploads are off for everyone, including staff."
-            : `Max size ${fmtBytes(me.max_file_size_bytes)}. Staff bypass MIME.`}
-        </p>
-        <div className="chip-row">
-          {types.length
-            ? types.map((type) => (
-                <span className="chip" key={type}>
-                  {type}
+          <PasswordField
+            id="drop-link-password"
+            label="Link password"
+            autoComplete="new-password"
+            value={linkPassword}
+            onChange={(event) => setLinkPassword(event.target.value)}
+          />
+        </section>
+        <section className="drop-card">
+          <h2>Allowed types</h2>
+          {typeChips.length ? (
+            <div className="chip-row">
+              {typeChips.map((type) => (
+                <span key={type} className="chip" title={type}>
+                  {mimeShort(type)}
                 </span>
-              ))
-            : <span className="chip">{isStaff(me) ? "staff bypass" : "fail closed"}</span>}
-        </div>
-        {last ? (
-          <div className="result">
-            <h2>{last.filename}</h2>
-            <p>
-              <code>{`/d/${last.token}`}</code>
-            </p>
-            <Button
-              type="button"
-              className="min-h-11"
-              onClick={() => void navigator.clipboard.writeText(`/d/${last.token}`)}
-            >
-              Copy link
-            </Button>
+              ))}
+              {types.length > typeChips.length ? (
+                <span className="chip">+{types.length - typeChips.length}</span>
+              ) : null}
+            </div>
+          ) : (
             <p className="lede">
-              {last.hasPassword ? "passworded · " : ""}
-              {last.maxDownloads != null
-                ? `${last.maxDownloads} downloads max`
-                : "unlimited downloads"}
+              {isStaff(me) ? "Staff can send any sniffed type." : "Fail closed."}
             </p>
-          </div>
-        ) : (
-          <p className="lede">No file this session yet.</p>
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-h-11"
-          onClick={() => {
-            clearSession();
-            setMe(null);
-          }}
-        >
-          Sign out
-        </Button>
-      </section>
-    </div>
+          )}
+        </section>
+        <section className="drop-card">
+          <h2>Recent</h2>
+          {recent.length === 0 ? (
+            <p className="lede">Nothing in the library yet.</p>
+          ) : (
+            recent.map((file) => (
+              <Link
+                key={file.id}
+                className="recent-row"
+                to={`/library?file=${file.id}`}
+              >
+                <strong>{file.filename}</strong>
+                <span>
+                  {fmtBytes(file.size_bytes)} · {relativeTime(file.created_at)}
+                </span>
+              </Link>
+            ))
+          )}
+        </section>
+      </aside>
+    </section>
   );
 }

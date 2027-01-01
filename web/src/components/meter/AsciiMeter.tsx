@@ -1,0 +1,39 @@
+import { asciiBar } from "@/lib/ascii-meter";
+
+type AsciiMeterProps = {
+  label: string;
+  ratio?: number | null;
+  detail?: string;
+  indeterminate?: boolean;
+  width?: number;
+};
+
+export function AsciiMeter({
+  label,
+  ratio,
+  detail,
+  indeterminate = false,
+  width = 16,
+}: AsciiMeterProps) {
+  const bounded = ratio == null ? null : Math.min(1, Math.max(0, ratio));
+  const pct = bounded == null ? undefined : Math.round(bounded * 100);
+  return (
+    <div
+      className={`ascii-meter${indeterminate ? " is-busy" : ""}`}
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={indeterminate ? undefined : pct}
+      aria-valuetext={detail}
+    >
+      <p className="login-kicker">{label}</p>
+      <pre className="ascii-track" aria-hidden="true">
+        <span>
+          {indeterminate ? "░▒▓█▓▒░░░░░░░░░░░░" : asciiBar(bounded ?? 0, width)}
+        </span>
+      </pre>
+      {detail ? <p className="lede">{detail}</p> : null}
+    </div>
+  );
+}
