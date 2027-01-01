@@ -47,6 +47,7 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 ## Auth & invites — UI required
 
 - Login: username + password, Ghostty block caret on focus, error inline (not alert).
+- `GET /api/auth/me` includes origin policy for the SPA: `allow_uploads`, `max_file_size_bytes`, and `effective_mime_types` (personal list, else global). Empty effective list is fail-closed for ordinary uploaders. Staff still bypass MIME on the server.
 - Invite accept (`/invite/{token}`): username, password, show remaining quota/MIME of the invite **before** submit.
 - Admin **Invites**: create invite with role, quotas, MIME chips, expiry; copy relative invite URL; revoke unused; show used-by. Staff can download CSV/JSON (path, not a separate token column).
 - Admin **People**: list, disable, edit quotas/MIME, reset usage. Never show password hashes. Staff can download CSV/JSON (no hashes).
@@ -60,7 +61,7 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 
 - Per-user `upload_quota_bytes` and `upload_quota_count` (`null` = unlimited; admins unlimited).
 - Dashboard meter: used / cap, gold when >80%, red when blocked.
-- Upload form refuses before the request if the file would exceed cap; server still enforces.
+- Upload form refuses before the request if the file would exceed quota, the global max size, MIME, or `allow_uploads=false`; server still enforces.
 - Drop shows **real upload progress** (bytes sent) in the zone. One file at a time. Folders, empty drops, extra files, MIME, and quota fail inline — not an alert. Progress updates the meter in place (no full re-render per tick).
 
 ## MIME allowlist — UI required
@@ -71,7 +72,7 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 
 ## Own files — UI required
 
-- `GET /api/files` returns the caller's files; staff can pass `?all=1`.
+- `GET /api/files` returns the caller's files; staff can pass `?all=1` (library cards then show `uploader_username`).
 - Delete and link management 404 for others' files (no existence leak).
 - Library is a card grid (one column on phone, two on desktop), with filter, empty/error states, two-step delete, and a Links panel on the selected file.
 

@@ -11,6 +11,16 @@ def test_open_register_removed(client: TestClient) -> None:
     assert resp.status_code in (404, 405)
 
 
+def test_me_includes_upload_policy(client: TestClient, user_headers: dict[str, str]) -> None:
+    resp = client.get("/api/auth/me", headers=user_headers)
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["allow_uploads"] is True
+    assert data["max_file_size_bytes"] >= 1024
+    assert "text/plain" in data["effective_mime_types"]
+    assert "hashed_password" not in data
+
+
 def test_login_success(client: TestClient, auth_headers: dict[str, str]) -> None:
     resp = client.post(
         "/api/auth/login",
@@ -82,7 +92,11 @@ def test_superuser_cannot_patch_developer(client: TestClient, auth_headers: dict
         async with async_session_factory() as db:
             service = AuthService(db)
             user = await service.create_user(
-                UserCreate(username="godmode1", password="password1", role=UserRole.DEVELOPER)
+                UserCreate(
+                    username=f"god_{uuid.uuid4().hex[:8]}",
+                    password="password1",
+                    role=UserRole.DEVELOPER,
+                )
             )
             await db.commit()
             return create_access_token(user.id), user.id

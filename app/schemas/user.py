@@ -48,6 +48,14 @@ class UserResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class MeResponse(UserResponse):
+    """Signed-in session: identity plus origin upload policy for client-side refuse."""
+
+    allow_uploads: bool
+    max_file_size_bytes: int
+    effective_mime_types: str
+
+
 class Token(BaseModel):
     """JWT token response."""
 

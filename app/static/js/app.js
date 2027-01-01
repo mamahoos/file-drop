@@ -15,6 +15,9 @@ const state = {
   openFileId: null,
   fileLinks: [],
   dropTtl: "86400",
+  dropExpiresAt: "",
+  linkTtl: "86400",
+  linkExpiresAt: "",
   libraryQuery: "",
   libraryShowAll: false,
   libraryError: "",
@@ -168,8 +171,8 @@ function inviteView(preview, error = "") {
 
 function mimeOk(fileType, filename) {
   if (isStaff()) return true;
-  const types = parseChips(state.me.allowed_mime_types);
-  if (!types.length) return true;
+  const types = parseChips(state.me.effective_mime_types || state.me.allowed_mime_types);
+  if (!types.length) return false;
   const guessed = (fileType || "").toLowerCase();
   return types.some((rule) => {
     const r = rule.toLowerCase();
@@ -191,7 +194,15 @@ function refuseReason(file) {
   const me = state.me;
   if (!file) return "Nothing to upload. Drop a single file.";
   if (file.size === 0) return "Empty files are not stored.";
-  if (!mimeOk(file.type, file.name)) return "That type is not on your allowlist.";
+  if (me.allow_uploads === false) return "Uploads are currently disabled.";
+  if (me.max_file_size_bytes != null && file.size > me.max_file_size_bytes) {
+    return `This file exceeds the ${fmtBytes(me.max_file_size_bytes)} size cap.`;
+  }
+  if (!mimeOk(file.type, file.name)) {
+    return parseChips(me.effective_mime_types).length
+      ? "That type is not on your allowlist."
+      : "No MIME types are allowed (fail closed).";
+  }
   if (me.upload_quota_bytes != null && me.uploaded_bytes + file.size > me.upload_quota_bytes) {
     return "This file would exceed your byte quota.";
   }
@@ -246,10 +257,12 @@ async function startUpload(file, preface) {
   const fd = opts ? new FormData(opts) : new FormData();
   const body = new FormData();
   body.append("file", file);
+  const expiresAt = isoFromLocal(fd.get("expires_at"));
   const ttl = fd.get("ttl") ?? state.dropTtl;
-  if (ttl) {
-    const when = new Date(Date.now() + Number(ttl) * 1000).toISOString();
-    body.append("expires_at", when);
+  if (expiresAt) {
+    body.append("expires_at", expiresAt);
+  } else if (ttl && ttl !== "custom") {
+    body.append("expires_at", new Date(Date.now() + Number(ttl) * 1000).toISOString());
   }
   if (fd.get("max_downloads")) body.append("max_downloads", fd.get("max_downloads"));
   if (fd.get("link_password")) body.append("link_password", fd.get("link_password"));
@@ -293,14 +306,55 @@ function linkStatus(l) {
   return "open";
 }
 
+function localDatetimeValue(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function expiryFromTtl(seconds) {
+  if (!seconds || seconds === "custom") return "";
+  const n = Number(seconds);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  return localDatetimeValue(new Date(Date.now() + n * 1000));
+}
+
+function isoFromLocal(value) {
+  if (!value) return "";
+  const when = new Date(value);
+  if (Number.isNaN(when.getTime())) return "";
+  return when.toISOString();
+}
+
+function expiryControls(kind, ttl, expiresAt) {
+  const attr = kind === "drop" ? "data-drop-ttl" : "data-link-ttl";
+  const shown = expiresAt || expiryFromTtl(ttl);
+  const never = ttl === "";
+  return `
+    <label><span>Expiry</span>
+      <div class="quota-row">
+        <input type="hidden" name="ttl" value="${escapeHtml(ttl)}">
+        <button type="button" ${attr}="3600" class="${ttl === "3600" ? "on" : ""}">1h</button>
+        <button type="button" ${attr}="86400" class="${ttl === "86400" ? "on" : ""}">1d</button>
+        <button type="button" ${attr}="604800" class="${ttl === "604800" ? "on" : ""}">7d</button>
+        <button type="button" ${attr}="" class="${never ? "on" : ""}">never</button>
+      </div>
+    </label>
+    <label><span>Or pick a time</span>
+      <input type="datetime-local" name="expires_at" value="${escapeHtml(never ? "" : shown)}">
+    </label>`;
+}
+
 function dropView() {
   const me = state.me;
   const pct =
     me.upload_quota_bytes != null
       ? Math.min(100, (100 * me.uploaded_bytes) / me.upload_quota_bytes)
       : 8;
-  const types = parseChips(me.allowed_mime_types);
+  const types = parseChips(me.effective_mime_types || me.allowed_mime_types);
   const ttl = state.dropTtl;
+  if (!state.dropExpiresAt && ttl && ttl !== "custom") state.dropExpiresAt = expiryFromTtl(ttl);
   const last = state.lastLink;
   return `
     <div class="grid two">
@@ -320,15 +374,7 @@ function dropView() {
           <input id="file" type="file" hidden>
         </div>
         <form id="upload-opts" class="stack" style="margin-top:0.8rem">
-          <label><span>First link expiry</span>
-            <div class="quota-row">
-              <input type="hidden" name="ttl" value="${ttl}">
-              <button type="button" data-drop-ttl="3600" class="${ttl === "3600" ? "on" : ""}">1h</button>
-              <button type="button" data-drop-ttl="86400" class="${ttl === "86400" ? "on" : ""}">1d</button>
-              <button type="button" data-drop-ttl="604800" class="${ttl === "604800" ? "on" : ""}">7d</button>
-              <button type="button" data-drop-ttl="" class="${ttl === "" ? "on" : ""}">never</button>
-            </div>
-          </label>
+          ${expiryControls("drop", ttl, state.dropExpiresAt)}
           <label><span>Max downloads</span>
             <div class="quota-row">
               <input name="max_downloads" type="number" min="1" placeholder="unlimited">
@@ -350,9 +396,15 @@ function dropView() {
         <div class="chips">${
           types.length
             ? types.map((t) => `<span class="chip">${escapeHtml(t)}</span>`).join("")
-            : '<span class="chip">global default</span>'
+            : isStaff()
+              ? '<span class="chip">staff bypass</span>'
+              : '<span class="chip">fail closed</span>'
         }</div>
-        <p class="lede" style="margin-top:1rem">Staff bypass the list. Everyone else is fail-closed. The server still checks.</p>
+        <p class="lede" style="margin-top:1rem">${
+          me.allow_uploads === false
+            ? "Uploads are off for everyone, including staff."
+            : `Max size ${fmtBytes(me.max_file_size_bytes)}. Staff bypass MIME. Everyone else is fail-closed. The server still checks.`
+        }</p>
         ${
           last
             ? `<div class="result">
@@ -404,15 +456,7 @@ function linkPanelHtml(fileId, links) {
       <h1>${file ? escapeHtml(file.filename) : "File"}</h1>
       <p class="lede">Password is write-once. Revoke stops new downloads; the object stays.</p>
       <form id="new-link" class="stack" data-file="${fileId}">
-        <label><span>Expiry</span>
-          <div class="quota-row">
-            <input type="hidden" name="ttl" value="86400">
-            <button type="button" data-link-ttl="3600">1h</button>
-            <button type="button" data-link-ttl="86400" class="on">1d</button>
-            <button type="button" data-link-ttl="604800">7d</button>
-            <button type="button" data-link-ttl="" >never</button>
-          </div>
-        </label>
+        ${expiryControls("link", state.linkTtl, state.linkExpiresAt)}
         <label><span>Max downloads</span>
           <input name="max_downloads" type="number" min="1" placeholder="unlimited">
         </label>
@@ -447,7 +491,11 @@ function libraryView() {
             </div>
             <span class="pill ${open ? "open" : ""}">${fmtBytes(f.size_bytes)}</span>
           </div>
-          <p class="hint">${relativeTime(f.created_at)}</p>
+          <p class="hint">${
+            state.libraryShowAll && f.uploader_username
+              ? `${escapeHtml(f.uploader_username)} · `
+              : ""
+          }${relativeTime(f.created_at)}</p>
           <div class="row-actions">
             <button type="button" data-links="${f.id}" class="${open ? "gold" : ""}">Links</button>
             <button type="button" class="danger" data-del="${f.id}">${pending ? "Confirm delete" : "Delete file"}</button>
@@ -777,7 +825,7 @@ function auditCard() {
     if (state.auditFilter === "all") return true;
     return String(row.action || "").startsWith(state.auditFilter);
   });
-  const filters = ["all", "auth", "invite", "user", "file", "link"];
+  const filters = ["all", "auth", "invite", "user", "file", "link", "setting"];
   const items = rows
     .map(
       (row) => `
@@ -1314,8 +1362,12 @@ document.addEventListener("click", async (e) => {
   if (t.dataset.dropTtl !== undefined) {
     e.preventDefault();
     state.dropTtl = t.dataset.dropTtl;
-    const hidden = document.querySelector('#upload-opts [name="ttl"]');
+    state.dropExpiresAt = expiryFromTtl(state.dropTtl);
+    const form = t.closest("form");
+    const hidden = form?.querySelector('[name="ttl"]');
+    const when = form?.querySelector('[name="expires_at"]');
     if (hidden) hidden.value = state.dropTtl;
+    if (when) when.value = state.dropExpiresAt;
     t.closest(".quota-row")
       ?.querySelectorAll("[data-drop-ttl]")
       .forEach((b) => b.classList.toggle("on", b === t));
@@ -1327,8 +1379,13 @@ document.addEventListener("click", async (e) => {
   }
   if (t.dataset.linkTtl !== undefined) {
     e.preventDefault();
-    const hidden = t.closest("form")?.querySelector('[name="ttl"]');
-    if (hidden) hidden.value = t.dataset.linkTtl;
+    state.linkTtl = t.dataset.linkTtl;
+    state.linkExpiresAt = expiryFromTtl(state.linkTtl);
+    const form = t.closest("form");
+    const hidden = form?.querySelector('[name="ttl"]');
+    const when = form?.querySelector('[name="expires_at"]');
+    if (hidden) hidden.value = state.linkTtl;
+    if (when) when.value = state.linkExpiresAt;
     t.closest(".quota-row")
       ?.querySelectorAll("[data-link-ttl]")
       .forEach((b) => b.classList.toggle("on", b === t));
@@ -1357,11 +1414,16 @@ document.addEventListener("submit", async (e) => {
   if (!(form instanceof HTMLFormElement) || form.id !== "new-link") return;
   e.preventDefault();
   const raw = Object.fromEntries(new FormData(form));
+  const expiresAt = isoFromLocal(raw.expires_at);
   const ttl = raw.ttl;
   await api(`/api/files/${form.dataset.file}/links`, {
     method: "POST",
     json: {
-      expires_at: ttl ? new Date(Date.now() + Number(ttl) * 1000).toISOString() : null,
+      expires_at: expiresAt
+        ? expiresAt
+        : ttl && ttl !== "custom"
+          ? new Date(Date.now() + Number(ttl) * 1000).toISOString()
+          : null,
       max_downloads: raw.max_downloads ? Number(raw.max_downloads) : null,
       link_password: raw.link_password || null,
     },
@@ -1443,6 +1505,22 @@ document.addEventListener("input", (e) => {
     wrap.innerHTML = peopleView();
     const next = wrap.querySelector(".person-grid");
     if (next) grid.replaceWith(next);
+  }
+  if (el.name === "expires_at" && el.type === "datetime-local") {
+    const form = el.form;
+    const hidden = form?.querySelector('[name="ttl"]');
+    if (hidden) hidden.value = el.value ? "custom" : "";
+    form
+      ?.querySelectorAll("[data-drop-ttl], [data-link-ttl]")
+      .forEach((b) => b.classList.remove("on"));
+    if (form && form.id === "upload-opts") {
+      state.dropTtl = hidden ? hidden.value : "custom";
+      state.dropExpiresAt = el.value;
+    }
+    if (form && form.id === "new-link") {
+      state.linkTtl = hidden ? hidden.value : "custom";
+      state.linkExpiresAt = el.value;
+    }
   }
   if (el.id === "library-q") {
     state.libraryQuery = el.value;

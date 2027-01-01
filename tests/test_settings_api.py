@@ -132,6 +132,9 @@ def test_upload_gate_settings(client: TestClient, developer_headers: dict[str, s
         json={"value": "false"},
     )
     assert off.status_code == 200
+    me = client.get("/api/auth/me", headers=developer_headers)
+    assert me.status_code == 200
+    assert me.json()["allow_uploads"] is False
     stopped = client.post(
         "/api/files",
         headers=developer_headers,

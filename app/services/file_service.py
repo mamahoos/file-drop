@@ -48,6 +48,17 @@ class FileService:
             StorageConfig.default_mime_allowlist,
         )
 
+    async def session_policy(self, user: User) -> dict:
+        allow = await self.get_upload_allowed()
+        max_size = await self.get_max_file_size()
+        global_mime = await self.get_global_mime()
+        effective = effective_allowlist(user.allowed_mime_types, global_mime)
+        return {
+            "allow_uploads": allow,
+            "max_file_size_bytes": max_size,
+            "effective_mime_types": ",".join(effective),
+        }
+
     async def check_user_quota(self, user: User, file_size: int) -> bool:
         if user.role in (UserRole.DEVELOPER, UserRole.SUPERUSER):
             return True
@@ -59,7 +70,11 @@ class FileService:
                 return False
         return True
 
-    def to_file_response(self, file: File) -> FileResponse:
+    def to_file_response(self, file: File, *, uploader_username: str | None = None) -> FileResponse:
+        uploader = getattr(file, "uploader", None)
+        name = uploader_username
+        if name is None and uploader is not None:
+            name = uploader.username
         return FileResponse(
             id=file.id,
             filename=file.filename,
@@ -67,6 +82,7 @@ class FileService:
             mime_type=file.mime_type,
             created_at=file.created_at,
             uploader_id=file.uploader_id,
+            uploader_username=name,
         )
 
     def to_link_response(self, link: DownloadLink, base_url: str) -> DownloadLinkResponse:
@@ -135,7 +151,7 @@ class FileService:
         await self.db.refresh(link)
 
         return FileUploadResponse(
-            file=self.to_file_response(file),
+            file=self.to_file_response(file, uploader_username=user.username),
             download_link=self.to_link_response(link, base_url),
         )
 

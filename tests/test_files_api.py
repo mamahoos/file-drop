@@ -20,6 +20,10 @@ def test_drop_script_has_progress_and_drop_errors(client: TestClient) -> None:
     assert "Folders are not accepted" in text
     assert "One file at a time" in text
     assert "Empty files are not stored" in text
+    assert "datetime-local" in text
+    assert "Uploads are currently disabled" in text
+    assert "fail closed" in text
+    assert "uploader_username" in text
 
 
 def test_upload_requires_auth(client: TestClient) -> None:
@@ -65,7 +69,12 @@ def test_own_files_and_quota(client: TestClient, user_headers: dict[str, str], a
     )
     assert staff_file.status_code == 200
     secret_id = staff_file.json()["file"]["id"]
+    assert staff_file.json()["file"].get("uploader_username")
     assert all(item["id"] != secret_id for item in client.get("/api/files", headers=user_headers).json())
+    everyone = client.get("/api/files?all=1", headers=auth_headers)
+    assert everyone.status_code == 200
+    row = next(item for item in everyone.json() if item["id"] == file_id)
+    assert row["uploader_username"]
 
     gone = client.delete(f"/api/files/{secret_id}", headers=user_headers)
     assert gone.status_code == 404

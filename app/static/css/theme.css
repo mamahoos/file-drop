@@ -146,6 +146,7 @@ input, textarea, select {
   border-radius: var(--radius);
   padding: 0.55rem 0.65rem;
   caret-color: var(--cursor);
+  color-scheme: dark;
 }
 input:focus, textarea:focus, select:focus {
   outline: none;

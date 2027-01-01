@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import get_current_user, get_db
 from app.database.models.user import User
 from app.schemas.invite import InviteAccept, InvitePublic
-from app.schemas.user import LoginRequest, Token, UserResponse
+from app.schemas.user import LoginRequest, MeResponse, Token, UserResponse
 from app.services.admin_service import AdminService
 from app.services.auth_service import AuthService
 from app.services.invite_service import InviteService
@@ -42,9 +42,12 @@ async def login(
     return token
 
 
-@router.get("/me", response_model=UserResponse)
-async def me(current_user: User = Depends(get_current_user)) -> User:
-    return current_user
+@router.get("/me", response_model=MeResponse)
+async def me(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> MeResponse:
+    return await AuthService(db).to_me(current_user)
 
 
 @router.get("/invite/{token}", response_model=InvitePublic)

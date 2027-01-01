@@ -39,6 +39,7 @@ class FileResponse(BaseModel):
     mime_type: str | None
     created_at: datetime
     uploader_id: int | None = None
+    uploader_username: str | None = None
 
     model_config = {"from_attributes": True}
 

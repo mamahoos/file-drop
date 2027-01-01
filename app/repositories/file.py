@@ -31,6 +31,7 @@ class FileRepository(BaseRepository[File]):
         """Get files by uploader."""
         result = await self.session.execute(
             select(File)
+            .options(selectinload(File.uploader))
             .where(File.uploader_id == uploader_id)
             .offset(skip)
             .limit(limit)
@@ -40,7 +41,11 @@ class FileRepository(BaseRepository[File]):
 
     async def list_recent(self, skip: int = 0, limit: int = 100) -> list[File]:
         result = await self.session.execute(
-            select(File).offset(skip).limit(limit).order_by(File.created_at.desc())
+            select(File)
+            .options(selectinload(File.uploader))
+            .offset(skip)
+            .limit(limit)
+            .order_by(File.created_at.desc())
         )
         return list(result.scalars().all())
 
