@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import secrets
 from collections.abc import Iterator
 from pathlib import Path
@@ -8,6 +9,12 @@ from app.config import AppConfig, StorageConfig
 
 
 class ObjectStorage:
+    def backend_name(self) -> str:
+        raise NotImplementedError
+
+    def ping(self) -> None:
+        raise NotImplementedError
+
     def put(self, key: str, data: bytes, content_type: str | None) -> str:
         raise NotImplementedError
 
@@ -29,6 +36,13 @@ class LocalStorage(ObjectStorage):
     def __init__(self, root: Path) -> None:
         self.root = root
         self.root.mkdir(parents=True, exist_ok=True)
+
+    def backend_name(self) -> str:
+        return "local"
+
+    def ping(self) -> None:
+        if not self.root.exists() or not os.access(self.root, os.W_OK):
+            raise PermissionError("upload dir not writable")
 
     def put(self, key: str, data: bytes, content_type: str | None) -> str:
         path = self.root / key
@@ -79,8 +93,20 @@ class S3Storage(ObjectStorage):
             region_name=StorageConfig.s3_region,
             aws_access_key_id=StorageConfig.s3_access_key,
             aws_secret_access_key=StorageConfig.s3_secret_key,
-            config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+            config=Config(
+                signature_version="s3v4",
+                s3={"addressing_style": "path"},
+                connect_timeout=3,
+                read_timeout=10,
+                retries={"max_attempts": 2, "mode": "standard"},
+            ),
         )
+
+    def backend_name(self) -> str:
+        return "s3"
+
+    def ping(self) -> None:
+        self.client.head_bucket(Bucket=self.bucket)
 
     def put(self, key: str, data: bytes, content_type: str | None) -> str:
         extra = {}

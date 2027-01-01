@@ -16,6 +16,8 @@ class IPBlockingMiddleware(BaseHTTPMiddleware):
         request: Request,
         call_next,
     ) -> Response:
+        if request.url.path == "/healthz":
+            return await call_next(request)
         client_ip = self._get_client_ip(request)
         redis_client = await get_redis()
         blocked_key = f"blocked_ip:{client_ip}"

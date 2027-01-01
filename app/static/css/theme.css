@@ -427,6 +427,8 @@ tr.selected-row td { color: var(--gold); }
 }
 .funnel-row strong { color: var(--fg); text-align: right; font-weight: 500; }
 .funnel-row .meter { margin: 0; }
+.health-card { margin: 0 0 0.85rem; }
+.health-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.5rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .ripple { animation: none; }

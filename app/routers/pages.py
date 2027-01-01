@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
+
+from app.services.health import snapshot
 
 router = APIRouter(tags=["pages"])
 templates = Jinja2Templates(directory="app/templates")
@@ -19,5 +21,11 @@ async def spa(request: Request):
 
 
 @router.get("/healthz")
-async def healthz() -> dict[str, str]:
-    return {"status": "ok"}
+async def healthz():
+    payload = await snapshot()
+    code = 200 if payload["status"] == "ok" else 503
+    return JSONResponse(
+        payload,
+        status_code=code,
+        headers={"Cache-Control": "no-store"},
+    )

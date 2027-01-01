@@ -130,7 +130,7 @@ Tokens (Ghostty Green):
 
 - `/static/*`: `public, max-age=86400, stale-while-revalidate=604800`
 - HTML shells: `no-store`
-- Health: `GET /healthz` unauthenticated
+- Health: `GET /healthz` unauthenticated. Pings Redis and storage (Garage `HeadBucket` when `STORAGE_BACKEND=s3`, local upload dir when `local`). **200** only if both are up; **503** if either is down. Body: `status`, `redis.ok` / `latency_ms`, `storage.ok` / `backend` / `latency_ms`. No endpoints, hostnames, or secrets. IP-block middleware skips this path. Ops shows the same snapshot.
 
 ## Out of scope (later ticks)
 

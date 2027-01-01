@@ -21,6 +21,7 @@ const state = {
   pendingDelete: null,
   analytics: null,
   analyticsError: "",
+  health: null,
 };
 
 function token() {
@@ -581,13 +582,37 @@ function funnelPct(n, minted) {
   return Math.min(100, (100 * n) / minted);
 }
 
+function healthCard() {
+  const h = state.health;
+  if (!h) {
+    return `<section class="card"><p class="kicker">origin</p><h1>Stack</h1><p class="empty">No health snapshot.</p></section>`;
+  }
+  const redis = h.redis || {};
+  const storage = h.storage || {};
+  const storeLabel = storage.backend === "s3" ? "garage" : storage.backend || "disk";
+  const overall = h.status === "ok";
+  return `
+    <section class="card health-card">
+      <p class="kicker">origin</p>
+      <h1>Stack</h1>
+      <p class="health-pills">
+        <span class="pill ${redis.ok ? "open" : "expired"}">redis ${redis.ok ? "up" : "down"}</span>
+        <span class="pill ${storage.ok ? "open" : "expired"}">${escapeHtml(storeLabel)} ${storage.ok ? "up" : "down"}</span>
+        <span class="pill ${overall ? "open" : "expired"}">${escapeHtml(h.status || "unknown")}</span>
+      </p>
+      <p class="hint">${redis.latency_ms ?? "—"} ms redis · ${storage.latency_ms ?? "—"} ms storage. Probe is public /healthz; no endpoints or keys.</p>
+    </section>
+  `;
+}
+
 function analyticsView() {
+  const stack = healthCard();
   if (state.analyticsError) {
-    return `<section class="card error-box"><p class="kicker">ops</p><h1>Analytics</h1><p class="error">${escapeHtml(state.analyticsError)}</p></section>`;
+    return `${stack}<section class="card error-box"><p class="kicker">ops</p><h1>Analytics</h1><p class="error">${escapeHtml(state.analyticsError)}</p></section>`;
   }
   const a = state.analytics;
   if (!a) {
-    return `<section class="card"><p class="kicker">ops</p><h1>Analytics</h1><p class="empty">No snapshot yet.</p></section>`;
+    return `${stack}<section class="card"><p class="kicker">ops</p><h1>Analytics</h1><p class="empty">No snapshot yet.</p></section>`;
   }
   const u = a.usage || {};
   const funnel = a.invite_funnel || {};
@@ -628,6 +653,7 @@ function analyticsView() {
       <p class="kicker">ops</p>
       <h1>Analytics</h1>
       <p class="lede">Live counts from origin. No tokens, hashes, or object keys. Quota-hot means ≥80% of a byte cap.</p>
+      ${stack}
       <div class="stat-grid">
         ${stats
           .map(
@@ -731,6 +757,12 @@ async function render() {
   if (state.view === "people" && isStaff()) state.users = await api("/api/admin/users");
   if (state.view === "invites" && isStaff()) state.invites = await api("/api/admin/invites");
   if (state.view === "ops" && isStaff()) {
+    try {
+      const res = await fetch("/healthz", { headers: { Accept: "application/json" } });
+      state.health = await res.json().catch(() => null);
+    } catch {
+      state.health = { status: "degraded", redis: { ok: false }, storage: { ok: false } };
+    }
     try {
       state.analytics = await api("/api/admin/analytics");
       state.analyticsError = "";
