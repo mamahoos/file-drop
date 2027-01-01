@@ -65,6 +65,14 @@ def test_jwt_algorithm_must_be_hs256() -> None:
         SecurityConfigClass(algorithm="HS512")
 
 
+def test_bcrypt_rounds_floor_is_12() -> None:
+    with pytest.raises(ValidationError):
+        SecurityConfigClass(BCRYPT_ROUNDS=4)
+    with pytest.raises(ValidationError):
+        SecurityConfigClass(bcrypt_rounds=10)
+    assert SecurityConfigClass().bcrypt_rounds >= 12
+
+
 def test_token_with_custom_expiry() -> None:
     """Token respects custom expiry delta."""
     token = create_access_token(subject=1, expires_delta=timedelta(minutes=5))
