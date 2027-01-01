@@ -213,11 +213,16 @@ async def update_user(
 
 @router.get("/invites", response_model=list[InviteResponse])
 async def list_invites(
+    response: Response,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=LIST_CAP),
     current_user: User = Depends(get_current_superuser),
     db: AsyncSession = Depends(get_db),
 ) -> list[InviteResponse]:
     service = InviteService(db)
-    return [service.to_response(item) for item in await service.list_recent()]
+    items = await service.list_recent(skip=skip, limit=limit)
+    response.headers["X-Total-Count"] = str(await service.count_all())
+    return [service.to_response(item) for item in items]
 
 
 @router.post("/invites", response_model=InviteResponse)

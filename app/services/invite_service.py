@@ -130,5 +130,8 @@ class InviteService:
         await self.db.flush()
         return invite
 
-    async def list_recent(self) -> list[Invite]:
-        return await self.repo.list_recent(limit=LIST_CAP)
+    async def list_recent(self, skip: int = 0, limit: int = LIST_CAP) -> list[Invite]:
+        return await self.repo.list_recent(skip=skip, limit=limit)
+
+    async def count_all(self) -> int:
+        return await self.repo.count_all()
