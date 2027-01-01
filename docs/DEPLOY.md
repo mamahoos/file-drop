@@ -2,6 +2,18 @@
 
 Production does not run its own Postgres or Traefik. Those live in `infra-postgres` and `infra-traefik`. TLS is expected to terminate in front of Traefik. Both prod and the laptop Traefik overlay set `TRUST_PROXY=true` because the app sits behind a reverse proxy. Do not publish the app port on the host in those modes.
 
+## Production SSH
+
+- Address: `188.121.120.37`
+- Client host: `survival` in `~/.ssh/config.d/10-personal.conf`
+- User: `mamahoos` (root login disabled)
+- Port: `52222` (not 22)
+- Key: `~/.ssh/keys/mamahoos`
+
+```bash
+ssh survival
+```
+
 ## On the server
 
 1. Copy `.env.example` → `.env` and fill every secret. Set `TRAEFIK_HOST` and `BASE_URL` to the public origin. Do not commit that file.
