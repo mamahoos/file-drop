@@ -1,3 +1,28 @@
+_TEXT_BYTES = frozenset({9, 10, 13, *range(32, 127)})
+
+
+def sniff_mime(content: bytes) -> str:
+    """MIME from magic bytes. Client Content-Type and filename are not trusted."""
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if content.startswith(b"GIF87a") or content.startswith(b"GIF89a"):
+        return "image/gif"
+    if content.startswith(b"%PDF-"):
+        return "application/pdf"
+    if content.startswith(b"PK\x03\x04"):
+        return "application/zip"
+    if len(content) >= 12 and content.startswith(b"RIFF") and content[8:12] == b"WEBP":
+        return "image/webp"
+    if len(content) >= 8 and content[4:8] == b"ftyp":
+        return "video/mp4"
+    sample = content[:8192]
+    if sample and all(byte in _TEXT_BYTES for byte in sample):
+        return "text/plain"
+    return "application/octet-stream"
+
+
 def parse_allowlist(raw: str | None) -> list[str]:
     if not raw:
         return []

@@ -1,4 +1,3 @@
-import mimetypes
 import secrets
 from datetime import UTC, datetime
 
@@ -17,7 +16,7 @@ from app.schemas.file import (
     FileResponse,
     FileUploadResponse,
 )
-from app.services.mime import effective_allowlist, mime_allowed
+from app.services.mime import effective_allowlist, mime_allowed, sniff_mime
 from app.services.storage import ObjectStorage, get_storage
 
 
@@ -122,8 +121,7 @@ class FileService:
         if not await self.check_user_quota(user, size):
             raise ValueError("Upload quota exceeded")
 
-        guessed = mimetypes.guess_type(upload.filename or "")[0]
-        mime_type = guessed or upload.content_type
+        mime_type = sniff_mime(content)
         if user.role not in (UserRole.DEVELOPER, UserRole.SUPERUSER):
             allow = effective_allowlist(user.allowed_mime_types, await self.get_global_mime())
             if not mime_allowed(mime_type, allow):

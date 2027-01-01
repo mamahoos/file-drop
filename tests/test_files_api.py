@@ -114,9 +114,16 @@ def test_own_files_and_quota(client: TestClient, user_headers: dict[str, str], a
     bad_type = client.post(
         "/api/files",
         headers=user_headers,
-        files={"file": ("x.bin", io.BytesIO(b"abc"), "application/octet-stream")},
+        files={"file": ("x.bin", io.BytesIO(b"\x00\x01\x02"), "application/octet-stream")},
     )
     assert bad_type.status_code == 400
+
+    spoof = client.post(
+        "/api/files",
+        headers=user_headers,
+        files={"file": ("evil.txt", io.BytesIO(b"\x89PNG\r\n\x1a\nIHDR"), "text/plain")},
+    )
+    assert spoof.status_code == 400
 
 
 def test_download_range_and_json_password(client: TestClient, auth_headers: dict[str, str]) -> None:

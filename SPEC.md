@@ -68,6 +68,7 @@ First empty database: create `developer` from `BOOTSTRAP_USERNAME` / `BOOTSTRAP_
 
 - Per-user list + global default setting `mime_allowlist`.
 - Empty user list inherits global. Empty global = deny all except developer (fail closed).
+- Stored type is sniffed from magic bytes (not `Content-Type` or filename). Staff still bypass the allowlist; the sniffed type is still stored.
 - Upload dropzone lists allowed types; rejected type gets a calm inline reason.
 
 ## Own files — UI required
