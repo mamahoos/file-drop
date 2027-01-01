@@ -46,6 +46,10 @@ def test_drop_script_has_progress_and_drop_errors(client: TestClient) -> None:
     assert "escapeHtml(error)" in text
     assert "escapeHtml(state.me.username)" in text
     assert 'role="alert"' in text
+    assert 'tabindex="-1"' in text
+    assert "autocomplete=\"new-password\"" in text
+    assert "paintAuth(" in text
+    assert "alertEl.focus()" in text
     assert "Uploads are currently disabled" in text
     assert "fail closed" in text
     assert "uploader_username" in text
