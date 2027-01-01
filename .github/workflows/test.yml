@@ -19,6 +19,8 @@ jobs:
           python-version: "3.13"
       - name: Install Poetry
         run: pip install poetry
+      - name: Use PyPI
+        run: poetry source remove runflare
       - name: Install dependencies
         run: poetry install --with dev --no-interaction --no-ansi
       - name: Pytest
