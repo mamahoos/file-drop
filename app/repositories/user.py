@@ -2,7 +2,7 @@
 #  USER REPOSITORY
 # ==========================================
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.database.models.user import User
 from app.repositories.base import BaseRepository
@@ -31,3 +31,7 @@ class UserRepository(BaseRepository[User]):
             select(User).offset(skip).limit(limit).order_by(User.id)
         )
         return list(result.scalars().all())
+
+    async def count_all(self) -> int:
+        result = await self.session.execute(select(func.count()).select_from(User))
+        return int(result.scalar_one())

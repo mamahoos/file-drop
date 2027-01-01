@@ -101,10 +101,21 @@ class FileService:
             has_password=bool(link.link_password_hash),
         )
 
-    async def list_files(self, user: User, *, all_files: bool = False) -> list[File]:
+    async def list_files(
+        self,
+        user: User,
+        *,
+        all_files: bool = False,
+        skip: int = 0,
+        limit: int = LIST_CAP,
+    ) -> tuple[list[File], int]:
         if all_files and user.role in (UserRole.DEVELOPER, UserRole.SUPERUSER):
-            return await self.file_repo.list_recent(limit=LIST_CAP)
-        return await self.file_repo.get_by_uploader(user.id, limit=LIST_CAP)
+            files = await self.file_repo.list_recent(skip=skip, limit=limit)
+            total = await self.file_repo.count_all()
+            return files, total
+        files = await self.file_repo.get_by_uploader(user.id, skip=skip, limit=limit)
+        total = await self.file_repo.count_by_uploader(user.id)
+        return files, total
 
     async def upload_file(
         self,

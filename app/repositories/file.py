@@ -2,7 +2,7 @@
 #  FILE REPOSITORY
 # ==========================================
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.database.models.file import DownloadLink, File
@@ -38,6 +38,18 @@ class FileRepository(BaseRepository[File]):
             .order_by(File.created_at.desc())
         )
         return list(result.scalars().all())
+
+    async def count_by_uploader(self, uploader_id: int) -> int:
+        result = await self.session.execute(
+            select(func.count())
+            .select_from(File)
+            .where(File.uploader_id == uploader_id)
+        )
+        return int(result.scalar_one())
+
+    async def count_all(self) -> int:
+        result = await self.session.execute(select(func.count()).select_from(File))
+        return int(result.scalar_one())
 
     async def list_recent(self, skip: int = 0, limit: int = 100) -> list[File]:
         result = await self.session.execute(

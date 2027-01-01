@@ -7,6 +7,7 @@ from fastapi import (
     File,
     Form,
     HTTPException,
+    Query,
     Request,
     UploadFile,
     status,
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import AppConfig
 from app.core.deps import get_current_user, get_db
+from app.core.limits import LIST_CAP
 from app.core.http_range import parse_bytes_range
 from app.database.models.user import User
 from app.schemas.file import (
@@ -84,12 +86,18 @@ async def upload_file(
 
 @router.get("/api/files", response_model=list[FileResponse])
 async def list_files(
+    response: Response,
     all: bool = False,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(LIST_CAP, ge=1, le=LIST_CAP),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[FileResponse]:
     service = FileService(db)
-    files = await service.list_files(current_user, all_files=all)
+    files, total = await service.list_files(
+        current_user, all_files=all, skip=skip, limit=limit
+    )
+    response.headers["X-Total-Count"] = str(total)
     return [service.to_file_response(item) for item in files]
 
 

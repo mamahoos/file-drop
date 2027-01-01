@@ -303,3 +303,30 @@ def test_unlock_gate_and_cache_headers(
     missing = client.get("/d/not-a-real-token", headers={"Accept": "text/html"})
     assert missing.status_code == 404
     assert "Link not found" in missing.text
+
+
+def test_list_files_skip_limit_and_total(
+    client: TestClient, user_headers: dict[str, str]
+) -> None:
+    first = client.post(
+        "/api/files",
+        headers=user_headers,
+        files={"file": ("p1.txt", io.BytesIO(b"one"), "text/plain")},
+    )
+    second = client.post(
+        "/api/files",
+        headers=user_headers,
+        files={"file": ("p2.txt", io.BytesIO(b"two"), "text/plain")},
+    )
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200, second.text
+
+    page = client.get("/api/files?skip=0&limit=1", headers=user_headers)
+    assert page.status_code == 200
+    assert len(page.json()) == 1
+    assert int(page.headers["x-total-count"]) >= 2
+
+    rest = client.get("/api/files?skip=1&limit=1", headers=user_headers)
+    assert rest.status_code == 200
+    assert len(rest.json()) == 1
+    assert rest.json()[0]["id"] != page.json()[0]["id"]
