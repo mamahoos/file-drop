@@ -317,7 +317,12 @@ class AdminService:
         self.db.add(log)
         await self.db.flush()
 
-    ALLOWED_SETTINGS = frozenset({"mime_allowlist"})
+    ALLOWED_SETTINGS = frozenset({"mime_allowlist", "allow_uploads", "max_file_size_bytes"})
+    DEFAULTS = {
+        "mime_allowlist": None,  # filled from StorageConfig
+        "allow_uploads": "true",
+        "max_file_size_bytes": "104857600",
+    }
 
     def normalize_mime_allowlist(self, raw: str) -> str:
         parts = parse_allowlist(raw)
@@ -336,14 +341,35 @@ class AdminService:
                 cleaned.append(part)
         return ",".join(cleaned)
 
+    def normalize_setting(self, key: str, raw: str) -> str:
+        if key == "mime_allowlist":
+            return self.normalize_mime_allowlist(raw)
+        if key == "allow_uploads":
+            return "true" if str(raw).strip().lower() in {"1", "true", "yes", "on"} else "false"
+        if key == "max_file_size_bytes":
+            try:
+                n = int(str(raw).strip())
+            except ValueError as exc:
+                raise ValueError("Max size must be an integer") from exc
+            if n < 1024 or n > 1073741824:
+                raise ValueError("Max size must be between 1 KB and 1 GB")
+            return str(n)
+        raise ValueError("Unknown setting")
+
+    def default_for(self, key: str) -> str:
+        if key == "mime_allowlist":
+            return StorageConfig.default_mime_allowlist
+        return self.DEFAULTS[key]
+
     async def public_settings(self) -> dict:
-        stored = await self.settings_repo.get_by_key("mime_allowlist")
-        value = stored.value if stored else StorageConfig.default_mime_allowlist
-        return {
-            "mime_allowlist": value,
-            "mime_allowlist_source": "db" if stored else "default",
-            "fail_closed": True,
-        }
+        out: dict = {"fail_closed": True}
+        for key in self.ALLOWED_SETTINGS:
+            stored = await self.settings_repo.get_by_key(key)
+            out[key] = stored.value if stored else self.default_for(key)
+            out[f"{key}_source"] = "db" if stored else "default"
+        out["allow_uploads"] = out["allow_uploads"].lower() in {"1", "true", "yes", "on"}
+        out["max_file_size_bytes"] = int(out["max_file_size_bytes"])
+        return out
 
     async def get_setting(self, key: str) -> Setting | None:
         """Get setting by key."""

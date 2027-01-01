@@ -2,7 +2,6 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import StorageConfig
 from app.core.deps import get_current_developer, get_current_superuser, get_db
 from app.core.security import get_password_hash
 from app.database.models.user import User, UserRole
@@ -177,9 +176,11 @@ async def get_setting(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     setting = await AdminService(db).get_setting(key)
     if setting is None:
-        if key == "mime_allowlist":
-            return {"key": key, "value": StorageConfig.default_mime_allowlist, "source": "default"}
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+        return {
+            "key": key,
+            "value": AdminService(db).default_for(key),
+            "source": "default",
+        }
     return {"key": setting.key, "value": setting.value, "source": "db"}
 
 
@@ -195,7 +196,7 @@ async def set_setting(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown setting")
     service = AdminService(db)
     try:
-        value = service.normalize_mime_allowlist(data.value) if key == "mime_allowlist" else data.value
+        value = service.normalize_setting(key, data.value)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     setting = await service.set_setting(key, value, data.description)
@@ -203,7 +204,7 @@ async def set_setting(
         request,
         "setting.update",
         user_id=current_user.id,
-        details=f"key={key} rules={setting.value}",
+        details=f"key={key} value={setting.value}",
         resource_type="setting",
         resource_id=setting.id,
     )

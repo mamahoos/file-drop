@@ -931,9 +931,25 @@ function settingsView() {
         </form>
       </section>
       <section class="card">
-        <p class="kicker">fail closed</p>
-        <h1>Who this hits</h1>
-        <p class="lede">Invites can still pin a tighter per-user list. Staff bypass MIME. Clearing every chip denies ordinary uploaders until you add types again.</p>
+        <p class="kicker">gate</p>
+        <h1>Uploads</h1>
+        <p class="lede">The off switch stops <strong>everyone</strong>, including you. Max size applies to staff too. MIME still fail-closes ordinary uploaders.</p>
+        <form id="settings-gate" class="stack">
+          <label class="toggle">
+            <input type="checkbox" name="allow_uploads" ${s.allow_uploads ? "checked" : ""}>
+            ${s.allow_uploads ? "uploads on" : "uploads off"}
+          </label>
+          <label><span>Max file size (MB)</span>
+            <div class="quota-row">
+              <input name="max_mb" type="number" min="1" max="1024" step="1" value="${Math.max(1, Math.round((Number(s.max_file_size_bytes) || 104857600) / 1048576))}">
+              <button type="button" data-preset-maxmb="10">10</button>
+              <button type="button" data-preset-maxmb="50">50</button>
+              <button type="button" data-preset-maxmb="100">100</button>
+            </div>
+          </label>
+          <p class="hint">Source: uploads ${escapeHtml(s.allow_uploads_source || "default")} · size ${escapeHtml(s.max_file_size_bytes_source || "default")}.</p>
+          <button class="gold" type="submit">Save gate</button>
+        </form>
       </section>
     </div>
   `;
@@ -1120,6 +1136,23 @@ document.addEventListener("submit", async (e) => {
       state.settingsError = "";
       await render();
     }
+    if (form.id === "settings-gate") {
+      const raw = Object.fromEntries(new FormData(form));
+      const box = form.querySelector('[name="allow_uploads"]');
+      const allow = box && box.type === "checkbox" ? box.checked : false;
+      const mb = Number(raw.max_mb || 100);
+      await api("/api/admin/settings/allow_uploads", {
+        method: "PUT",
+        json: { value: allow ? "true" : "false" },
+      });
+      await api("/api/admin/settings/max_file_size_bytes", {
+        method: "PUT",
+        json: { value: String(Math.round(mb * 1048576)) },
+      });
+      state.flash = "Upload gate saved.";
+      state.settingsError = "";
+      await render();
+    }
   } catch (err) {
     const msg = err.message || "Failed";
     if (form.id === "login") document.getElementById("app").innerHTML = loginView(msg);
@@ -1127,7 +1160,7 @@ document.addEventListener("submit", async (e) => {
       const preview = await api(`/api/auth/invite/${state.inviteToken}`).catch(() => null);
       document.getElementById("app").innerHTML = inviteView(preview, msg);
     } else {
-      if (form.id === "settings-mime") state.settingsError = msg;
+      if (form.id === "settings-mime" || form.id === "settings-gate") state.settingsError = msg;
       else state.notice = msg;
       await render();
     }
@@ -1173,6 +1206,11 @@ document.addEventListener("click", async (e) => {
       const chips = [...host.querySelectorAll("[data-chip-remove]")].map((b) => b.dataset.chipRemove);
       if (hidden) hidden.value = chips.join(",");
     }
+  }
+  if (t.dataset.presetMaxmb) {
+    e.preventDefault();
+    const input = t.closest("form")?.querySelector('[name="max_mb"]');
+    if (input) input.value = t.dataset.presetMaxmb;
   }
   if (t.dataset.presetMb !== undefined) {
     e.preventDefault();

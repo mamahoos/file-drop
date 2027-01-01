@@ -97,3 +97,55 @@ def test_global_mime_fail_closed(
     spa = client.get("/settings")
     assert spa.status_code == 200
     assert "text/html" in spa.headers.get("content-type", "")
+
+
+def test_upload_gate_settings(client: TestClient, developer_headers: dict[str, str]) -> None:
+    listed = client.get("/api/admin/settings", headers=developer_headers)
+    assert listed.status_code == 200
+    body = listed.json()
+    assert "allow_uploads" in body
+    assert "max_file_size_bytes" in body
+
+    too_big_cap = client.put(
+        "/api/admin/settings/max_file_size_bytes",
+        headers=developer_headers,
+        json={"value": "10"},
+    )
+    assert too_big_cap.status_code == 400
+
+    cap = client.put(
+        "/api/admin/settings/max_file_size_bytes",
+        headers=developer_headers,
+        json={"value": "2048"},
+    )
+    assert cap.status_code == 200, cap.text
+    over = client.post(
+        "/api/files",
+        headers=developer_headers,
+        files={"file": ("big.txt", io.BytesIO(b"x" * 3000), "text/plain")},
+    )
+    assert over.status_code == 400
+
+    off = client.put(
+        "/api/admin/settings/allow_uploads",
+        headers=developer_headers,
+        json={"value": "false"},
+    )
+    assert off.status_code == 200
+    stopped = client.post(
+        "/api/files",
+        headers=developer_headers,
+        files={"file": ("a.txt", io.BytesIO(b"hi"), "text/plain")},
+    )
+    assert stopped.status_code == 403
+
+    client.put(
+        "/api/admin/settings/allow_uploads",
+        headers=developer_headers,
+        json={"value": "true"},
+    )
+    client.put(
+        "/api/admin/settings/max_file_size_bytes",
+        headers=developer_headers,
+        json={"value": "104857600"},
+    )
