@@ -36,6 +36,9 @@ def test_web_invite_route_and_gate_proxy_exist() -> None:
     assert 'path="/staff"' in app
     assert '"/d"' in vite
     assert '"/files"' in vite
+    people = (ROOT / "web/src/pages/PeoplePage.tsx").read_text()
+    assert 'name="reset_usage"' in people
+    assert 'reset_usage: data.get("reset_usage") === "on"' in people
 
 
 def test_web_dockerfile_builds_dist_into_static_web_server() -> None:
