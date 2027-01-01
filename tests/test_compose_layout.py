@@ -66,9 +66,13 @@ def test_web_origin_is_static_web_server_behind_traefik_split() -> None:
     assert "fus-web" in web
     assert "priority=10" in web or "priority: 10" in web
     assert "security-headers@file" in web
+    assert "Cache-Control=no-store" in web
+    assert "fus-web-nocache" in web
     assert "PathPrefix(`/api`)" in app
     assert "PathPrefix(`/healthz`)" in app
     assert "PathPrefix(`/static`)" in app
+    assert "PathPrefix(`/d`)" in app
+    assert "PathPrefix(`/files`)" in app
     assert "priority=20" in app or "priority: 20" in app
     assert "PathPrefix(`/api`)" in local
     assert "PathPrefix(`/api`)" in prod
@@ -84,6 +88,7 @@ def test_prod_overlay_joins_existing_infra_networks() -> None:
     assert "infra_db_net" in text
     assert "infra_proxy_net" in text
     assert "security-headers@file" in text
+    assert "Cache-Control=no-store" in text
 
 
 def test_legacy_compose_filenames_are_gone() -> None:

@@ -98,7 +98,7 @@ Follow infra-traefik bootstrap: `traefik.enable=true`, `entrypoints=web`, `traef
 
 Laptop Traefik must load a file provider with the same `security-headers` middleware as infra-traefik (today `compose/traefik.yaml` has Docker provider only — prod labels would be a no-op on laptop).
 
-- Router `fus-api`: `Host && (PathPrefix(`/api`) || PathPrefix(`/healthz`) || PathPrefix(`/static`))` → `app:8000`, priority 20.
+- Router `fus-api`: `Host && (PathPrefix(`/api`) || PathPrefix(`/healthz`) || PathPrefix(`/static`) || PathPrefix(`/d`) || PathPrefix(`/files`))` → `app:8000`, priority 20.
 - Router `fus-web`: `Host` → `web` (`static-web-server` port 80), priority 10.
 - Overlays must not restore a catch-all app router.
 
