@@ -12,7 +12,13 @@ WORKDIR /app
 RUN pip install --no-cache-dir --break-system-packages "poetry==2.5.3"
 
 COPY pyproject.toml poetry.lock ./
-RUN poetry config virtualenvs.create false && \
+# Laptop builds pass --build-arg PYPI_SOURCE=pypi when the Runflare mirror is unreachable.
+ARG PYPI_SOURCE=runflare
+RUN if [ "$PYPI_SOURCE" = "pypi" ]; then \
+      sed -i 's|https://mirror-pypi.runflare.com/simple|https://pypi.org/simple|g' pyproject.toml poetry.lock && \
+      poetry lock; \
+    fi && \
+    poetry config virtualenvs.create false && \
     poetry install --no-interaction --no-ansi --no-root
 
 # Stage 2: Runtime

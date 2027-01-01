@@ -1,4 +1,4 @@
-# Single-node Garage. Replace both 64-char hex values on the server.
+# Single-node Garage 1.x. Replace rpc_secret and admin_token (64-char hex) on the server.
 
 metadata_dir = "/var/lib/garage/meta"
 data_dir = "/var/lib/garage/data"
@@ -6,10 +6,9 @@ db_engine = "lmdb"
 replication_factor = 1
 compression_level = 2
 
-[rpc]
-secret = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
-bind_addr = "0.0.0.0:3901"
-public_addr = "garage:3901"
+rpc_bind_addr = "0.0.0.0:3901"
+rpc_public_addr = "garage:3901"
+rpc_secret = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
 
 [s3_api]
 s3_region = "garage"

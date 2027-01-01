@@ -1,6 +1,6 @@
 # Deploy
 
-This app does not run its own Postgres or Traefik. Those live in `infra-postgres` and `infra-traefik`. TLS is expected to terminate in front of Traefik. Prod compose sets `TRUST_PROXY=true`; the laptop overlay sets it false so spoofed `X-Forwarded-For` cannot drive IP blocks.
+Production does not run its own Postgres or Traefik. Those live in `infra-postgres` and `infra-traefik`. TLS is expected to terminate in front of Traefik. Both prod and the laptop Traefik overlay set `TRUST_PROXY=true` because the app sits behind a reverse proxy. Do not publish the app port on the host in those modes.
 
 ## On the server
 
@@ -8,8 +8,17 @@ This app does not run its own Postgres or Traefik. Those live in `infra-postgres
 2. Put a real 64-char hex `rpc.secret` and `admin.admin_token` in `infra/garage/garage.toml`.
 3. Confirm Docker networks `infra_db_net` and `infra_proxy_net` exist.
 4. `./scripts/bootstrap-db.sh`
-5. `docker compose -f compose.infra.yml -f compose.yaml up -d --build`
+5. `docker compose -f compose.yaml -f compose.prod.yaml up -d --build`
 6. Sign in with the bootstrap developer, then mint invites. Disable or rotate the bootstrap password after first login.
+
+## Laptop
+
+```bash
+./scripts/local-env.sh
+docker compose -f compose.yaml -f compose.local.yaml up -d --build
+```
+
+Origin is `http://files.localhost` on Traefik `:80`. Postgres and Traefik are in this overlay only. Sign in with `BOOTSTRAP_USERNAME` / `BOOTSTRAP_PASSWORD` from `.env`.
 
 ## Memory
 
@@ -18,5 +27,5 @@ Compose caps this stack near 512MB (app 256, Garage 160, Redis 48, init 64). Pos
 ## Logs
 
 ```bash
-docker compose -f compose.infra.yml -f compose.yaml logs -f app
+docker compose -f compose.yaml -f compose.prod.yaml logs -f app
 ```

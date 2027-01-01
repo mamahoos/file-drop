@@ -4,8 +4,7 @@ from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.models.base import Base, TimestampMixin
-from app.database.models.user import UserRole
-from sqlalchemy import Enum as SQLEnum
+from app.database.models.user import UserRole, user_role_column
 
 
 class Invite(Base, TimestampMixin):
@@ -16,7 +15,7 @@ class Invite(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    role: Mapped[UserRole] = mapped_column(SQLEnum(UserRole), default=UserRole.USER)
+    role: Mapped[UserRole] = user_role_column(default=UserRole.USER)
     upload_quota_bytes: Mapped[int | None] = mapped_column(nullable=True)
     upload_quota_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     allowed_mime_types: Mapped[str | None] = mapped_column(Text, nullable=True)
