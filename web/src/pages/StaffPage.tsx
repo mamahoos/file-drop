@@ -4,6 +4,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { ScreenChrome } from "@/components/shell/ScreenChrome";
 import { reduceStaff, staffFromSearch, type StaffEvent } from "@/fsm/staff";
 import { isDeveloper } from "@/lib/staff";
+import { CreateAdminPage } from "./CreateAdminPage";
 import { InvitesPage } from "./InvitesPage";
 import { OpsPage } from "./OpsPage";
 import { PeoplePage } from "./PeoplePage";
@@ -14,13 +15,15 @@ export function StaffPage() {
   const [params, setParams] = useSearchParams();
   const raw = staffFromSearch(params.get("view"));
   const blockedSettings = raw.type === "settings" && !isDeveloper(me);
-  const state = blockedSettings ? { type: "hub" as const } : raw;
+  const blockedCreate = raw.type === "create-admin" && !isDeveloper(me);
+  const state =
+    blockedSettings || blockedCreate ? { type: "hub" as const } : raw;
 
   useEffect(() => {
-    if (blockedSettings) {
+    if (blockedSettings || blockedCreate) {
       setParams({});
     }
-  }, [blockedSettings, setParams]);
+  }, [blockedSettings, blockedCreate, setParams]);
 
   function send(event: StaffEvent) {
     const next = reduceStaff(state, event);
@@ -45,6 +48,9 @@ export function StaffPage() {
   if (state.type === "settings") {
     return <SettingsPage onHub={leaveHub} />;
   }
+  if (state.type === "create-admin") {
+    return <CreateAdminPage onHub={leaveHub} />;
+  }
 
   const tiles = [
     { panel: "people" as const, label: "People", lede: "Quotas and disable" },
@@ -67,14 +73,24 @@ export function StaffPage() {
           </button>
         ))}
         {isDeveloper(me) ? (
-          <button
-            type="button"
-            className="hub-tile"
-            onClick={() => send({ type: "OPEN", panel: "settings" })}
-          >
-            <strong>Settings</strong>
-            <span>MIME and upload gate</span>
-          </button>
+          <>
+            <button
+              type="button"
+              className="hub-tile"
+              onClick={() => send({ type: "OPEN", panel: "create-admin" })}
+            >
+              <strong>New admin</strong>
+              <span>One-time staff invite</span>
+            </button>
+            <button
+              type="button"
+              className="hub-tile"
+              onClick={() => send({ type: "OPEN", panel: "settings" })}
+            >
+              <strong>Settings</strong>
+              <span>MIME and upload gate</span>
+            </button>
+          </>
         ) : null}
       </div>
     </ScreenChrome>

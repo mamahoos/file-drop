@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </NavLink>
           ))}
         </nav>
-        <Button type="button" variant="ghost" className="min-h-11" onClick={signOut}>
+        <Button type="button" variant="ghost" className="min-h-11 sign-out" onClick={signOut}>
           Sign out
         </Button>
       </header>
