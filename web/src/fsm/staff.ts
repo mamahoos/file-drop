@@ -1,4 +1,9 @@
-export type StaffPanel = "people" | "invites" | "ops" | "settings";
+export type StaffPanel =
+  | "people"
+  | "invites"
+  | "ops"
+  | "settings"
+  | "create-admin";
 
 export type StaffState = { type: "hub" } | { type: StaffPanel };
 
@@ -22,7 +27,8 @@ export function staffFromSearch(view: string | null): StaffState {
     view === "people" ||
     view === "invites" ||
     view === "ops" ||
-    view === "settings"
+    view === "settings" ||
+    view === "create-admin"
   ) {
     return { type: view };
   }

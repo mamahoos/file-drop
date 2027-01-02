@@ -16,6 +16,7 @@ describe("reduceStaff", () => {
 describe("staffFromSearch", () => {
   it("maps known views and ignores junk", () => {
     expect(staffFromSearch("ops")).toEqual({ type: "ops" });
+    expect(staffFromSearch("create-admin")).toEqual({ type: "create-admin" });
     expect(staffFromSearch("nope")).toEqual({ type: "hub" });
   });
 });
