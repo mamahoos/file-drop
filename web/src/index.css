@@ -242,6 +242,8 @@ main:has(.app-shell) {
 .login-copy {
   display: grid;
   gap: 0.5rem;
+  text-align: center;
+  justify-items: center;
 }
 
 .login-kicker {
@@ -267,6 +269,7 @@ main:has(.app-shell) {
 .login-form {
   display: grid;
   gap: 1rem;
+  text-align: center;
 }
 
 .login-submit {
@@ -348,6 +351,7 @@ main:has(.app-shell) {
 .field {
   display: grid;
   gap: 0.35rem;
+  text-align: center;
 }
 
 .field > span,
@@ -378,6 +382,9 @@ main:has(.app-shell) {
   width: min(64rem, 100%);
   display: grid;
   gap: 1rem;
+  margin-inline: auto;
+  justify-items: center;
+  text-align: center;
 }
 
 @media (min-width: 768px) {
@@ -580,9 +587,11 @@ main:has(.app-shell) {
 
 .app-top {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  justify-content: center;
+  text-align: center;
+  gap: 0.5rem;
   padding: 0.75rem 1.25rem;
   border-bottom: 1px solid var(--line);
 }
@@ -591,6 +600,7 @@ main:has(.app-shell) {
   margin: 0;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 0.15rem;
   font-weight: 600;
 }
@@ -604,6 +614,7 @@ main:has(.app-shell) {
 .app-tabs {
   display: none;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.35rem;
 }
 
@@ -631,6 +642,9 @@ main:has(.app-shell) {
   overflow: auto;
   overflow-x: clip;
   padding: 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .bottom-nav {
@@ -649,6 +663,26 @@ main:has(.app-shell) {
   display: grid;
   gap: 1rem;
   min-width: 0;
+  margin-inline: auto;
+  justify-items: center;
+  text-align: center;
+}
+
+.library .login-form,
+.library .file-list,
+.library .hub-grid,
+.library .link-panel,
+.library .row-actions,
+.library .filter-row {
+  width: 100%;
+}
+
+.library .row-actions {
+  justify-content: center;
+}
+
+.library .filter-row {
+  justify-content: center;
 }
 
 .library-empty {
@@ -667,8 +701,9 @@ main:has(.app-shell) {
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
+  justify-items: center;
 }
 
 .library-row:hover,
@@ -738,9 +773,11 @@ main:has(.app-shell) {
 
 .file-head {
   display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  align-items: start;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35rem;
+  align-items: center;
+  text-align: center;
 }
 
 .row-actions {
@@ -773,7 +810,8 @@ main:has(.app-shell) {
 .hub-tile {
   display: grid;
   gap: 0.25rem;
-  text-align: left;
+  text-align: center;
+  justify-items: center;
   min-height: 4.5rem;
   padding: 0.9rem 1rem;
   background: var(--surface);
@@ -782,6 +820,34 @@ main:has(.app-shell) {
   color: var(--paper);
   cursor: pointer;
   font: inherit;
+}
+
+.wizard-steps {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--mute);
+  font-size: 0.8rem;
+  font-variation-settings: "MONO" 1, "CASL" 0;
+  letter-spacing: 0.06em;
+}
+
+.wizard-steps .on {
+  color: var(--patina);
+}
+
+.invite-link {
+  margin: 0;
+  width: 100%;
+  padding: 0.75rem;
+  background: var(--surface);
+  border: 1px dashed var(--line);
+  border-radius: 0.5rem;
+  word-break: break-all;
+  font-size: 0.9rem;
 }
 
 .hub-tile span {
@@ -913,9 +979,11 @@ main:has(.app-shell) {
   }
 
   .staff-split {
-    grid-template-columns: minmax(0, 22.5rem) minmax(0, 1fr);
-    align-items: start;
-    max-width: 64rem;
+    grid-template-columns: minmax(0, 22.5rem);
+    justify-content: center;
+    justify-items: center;
+    max-width: 42rem;
+    margin-inline: auto;
   }
 }
 

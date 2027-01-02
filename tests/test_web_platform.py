@@ -47,6 +47,15 @@ def test_web_invite_route_and_gate_proxy_exist() -> None:
     assert "analytics/export?format=json" in ops
     assert "garage disk" in ops
     assert '"/d/:token"' not in app
+    staff = (ROOT / "web/src/pages/StaffPage.tsx").read_text()
+    assert "create-admin" in staff
+    assert "New admin" in staff
+    wizard = (ROOT / "web/src/pages/CreateAdminPage.tsx").read_text()
+    assert 'role: "superuser"' in wizard
+    fsm = (ROOT / "web/src/fsm/create-admin.ts").read_text()
+    assert 'type: "intent"' in fsm
+    assert ".wizard-steps" in css
+    assert "justify-items: center" in css
 
 
 def test_web_dockerfile_builds_dist_into_static_web_server() -> None:
