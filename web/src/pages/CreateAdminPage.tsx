@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { api } from "@/api/client";
 import type { InviteRecord } from "@/api/types";
 import { ScreenChrome } from "@/components/shell/ScreenChrome";
+import { WizardSteps } from "@/components/staff/WizardSteps";
 import { Button } from "@/components/ui/button";
 import { reduceCreateAdmin } from "@/fsm/create-admin";
 import { useMachine } from "@/fsm/use-machine";
@@ -50,11 +51,7 @@ export function CreateAdminPage({ onHub }: { onHub?: () => void }) {
         onBack={onHub}
         backLabel="Staff"
       >
-        <ol className="wizard-steps" aria-label="Steps">
-          <li className="on">Why</li>
-          <li>Seat</li>
-          <li>Link</li>
-        </ol>
+        <WizardSteps steps={["Why", "Seat", "Link"]} current={0} />
         <Button type="button" className="login-submit" onClick={() => send({ type: "NEXT" })}>
           Continue
         </Button>
@@ -71,11 +68,7 @@ export function CreateAdminPage({ onHub }: { onHub?: () => void }) {
         lede="Role is locked to superuser. Empty quota means unlimited."
         onBack={() => send({ type: "BACK" })}
       >
-        <ol className="wizard-steps" aria-label="Steps">
-          <li>Why</li>
-          <li className="on">Seat</li>
-          <li>Link</li>
-        </ol>
+        <WizardSteps steps={["Why", "Seat", "Link"]} current={1} />
         <form className="login-form" onSubmit={onSeat}>
           <label className="field">
             <span>Link lifetime (hours)</span>
@@ -142,11 +135,7 @@ export function CreateAdminPage({ onHub }: { onHub?: () => void }) {
       onBack={onHub}
       backLabel="Staff"
     >
-      <ol className="wizard-steps" aria-label="Steps">
-        <li>Why</li>
-        <li>Seat</li>
-        <li className="on">Link</li>
-      </ol>
+      <WizardSteps steps={["Why", "Seat", "Link"]} current={2} />
       <p className="invite-link">{href}</p>
       <Button
         type="button"

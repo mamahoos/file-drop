@@ -56,6 +56,9 @@ def test_web_invite_route_and_gate_proxy_exist() -> None:
     assert 'type: "intent"' in fsm
     assert ".wizard-steps" in css
     assert "justify-items: center" in css
+    assert ".stage-in" in css
+    assert ".hub-icon" in css
+    assert "HubTile" in staff
 
 
 def test_web_dockerfile_builds_dist_into_static_web_server() -> None:

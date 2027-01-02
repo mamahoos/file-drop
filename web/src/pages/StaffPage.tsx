@@ -1,7 +1,9 @@
 import { useEffect } from "react";
+import { KeyRound, Settings2, Shield, Ticket, Users } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { ScreenChrome } from "@/components/shell/ScreenChrome";
+import { HubTile } from "@/components/staff/HubTile";
 import { reduceStaff, staffFromSearch, type StaffEvent } from "@/fsm/staff";
 import { isDeveloper } from "@/lib/staff";
 import { CreateAdminPage } from "./CreateAdminPage";
@@ -53,43 +55,52 @@ export function StaffPage() {
   }
 
   const tiles = [
-    { panel: "people" as const, label: "People", lede: "Quotas and disable" },
-    { panel: "invites" as const, label: "Invites", lede: "Mint and revoke" },
-    { panel: "ops" as const, label: "Ops", lede: "Health and audit" },
+    {
+      panel: "people" as const,
+      label: "People",
+      lede: "Quotas and disable",
+      icon: Users,
+    },
+    {
+      panel: "invites" as const,
+      label: "Invites",
+      lede: "Mint and revoke",
+      icon: Ticket,
+    },
+    {
+      panel: "ops" as const,
+      label: "Ops",
+      lede: "Health and audit",
+      icon: Shield,
+    },
   ];
 
   return (
     <ScreenChrome kicker="staff" title="Staff" lede="One panel at a time.">
       <div className="hub-grid">
         {tiles.map((tile) => (
-          <button
+          <HubTile
             key={tile.panel}
-            type="button"
-            className="hub-tile"
+            icon={tile.icon}
+            label={tile.label}
+            lede={tile.lede}
             onClick={() => send({ type: "OPEN", panel: tile.panel })}
-          >
-            <strong>{tile.label}</strong>
-            <span>{tile.lede}</span>
-          </button>
+          />
         ))}
         {isDeveloper(me) ? (
           <>
-            <button
-              type="button"
-              className="hub-tile"
+            <HubTile
+              icon={KeyRound}
+              label="New admin"
+              lede="One-time staff invite"
               onClick={() => send({ type: "OPEN", panel: "create-admin" })}
-            >
-              <strong>New admin</strong>
-              <span>One-time staff invite</span>
-            </button>
-            <button
-              type="button"
-              className="hub-tile"
+            />
+            <HubTile
+              icon={Settings2}
+              label="Settings"
+              lede="MIME and upload gate"
               onClick={() => send({ type: "OPEN", panel: "settings" })}
-            >
-              <strong>Settings</strong>
-              <span>MIME and upload gate</span>
-            </button>
+            />
           </>
         ) : null}
       </div>

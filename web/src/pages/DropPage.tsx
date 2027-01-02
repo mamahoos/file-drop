@@ -288,7 +288,7 @@ export function DropPage() {
   const typeChips = types.slice(0, 8);
 
   return (
-    <section className="drop-workspace">
+    <section className="drop-workspace stage-in">
       <div
         className="drop-hatch"
         onClick={() => inputRef.current?.click()}

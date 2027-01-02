@@ -39,7 +39,7 @@ export function LoginForm({ onSignedIn }: LoginFormProps) {
 
   return (
     <div className="login-stage">
-      <section className="login-panel" aria-labelledby="login-heading">
+      <section className="login-panel stage-in" aria-labelledby="login-heading">
         <header className="login-copy">
           <p className="login-kicker">File Drop</p>
           <h1 id="login-heading">Sign in</h1>

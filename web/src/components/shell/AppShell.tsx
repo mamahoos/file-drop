@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { FolderOpen, LogOut, Shield, Upload } from "lucide-react";
 import { NavLink } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
@@ -11,11 +12,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const tabs = [
-    { to: "/", label: "Drop", end: true },
-    { to: "/library", label: "Library", end: false },
+    { to: "/", label: "Drop", end: true, icon: Upload },
+    { to: "/library", label: "Library", end: false, icon: FolderOpen },
   ];
   if (isStaff(me)) {
-    tabs.push({ to: "/staff", label: "Staff", end: false });
+    tabs.push({ to: "/staff", label: "Staff", end: false, icon: Shield });
   }
 
   return (
@@ -37,11 +38,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 isActive ? "app-tab on" : "app-tab"
               }
             >
+              <tab.icon size={16} aria-hidden="true" />
               {tab.label}
             </NavLink>
           ))}
         </nav>
         <Button type="button" variant="ghost" className="min-h-11 sign-out" onClick={signOut}>
+          <LogOut size={16} aria-hidden="true" />
           Sign out
         </Button>
       </header>
@@ -56,6 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               isActive ? "bottom-tab on" : "bottom-tab"
             }
           >
+            <tab.icon size={16} aria-hidden="true" />
             {tab.label}
           </NavLink>
         ))}

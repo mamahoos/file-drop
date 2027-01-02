@@ -21,7 +21,7 @@ export function ScreenChrome({
   children,
 }: ScreenChromeProps) {
   return (
-    <section className={className ? `library ${className}` : "library"}>
+    <section className={className ? `library stage-in ${className}` : "library stage-in"}>
       {onBack ? (
         <Button type="button" variant="ghost" className="min-h-11" onClick={onBack}>
           {backLabel}
