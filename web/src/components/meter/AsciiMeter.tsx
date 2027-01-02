@@ -29,10 +29,15 @@ export function AsciiMeter({
       aria-valuemax={100}
       aria-valuenow={indeterminate ? undefined : pct}
       aria-valuetext={detail}
+      style={{ ["--meter" as string]: `${pct ?? 0}%` }}
     >
       <p className="login-kicker">{label}</p>
-      <pre className="ascii-track" aria-hidden="true">
-        <span>
+      <pre
+        className="ascii-track"
+        aria-hidden="true"
+        style={{ ["--meter" as string]: `${pct ?? 0}%` }}
+      >
+        <span className="ascii-fill">
           {indeterminate ? "░▒▓█▓▒░░░░░░░░░░░░" : asciiBar(bounded ?? 0, width)}
         </span>
       </pre>
